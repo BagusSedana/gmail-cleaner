@@ -56,7 +56,8 @@ Jalankan `node cli.js ui`, dashboard-nya kebuka di browser. Desktop muat satu la
 |---|---|---|
 | 🖥️ | **Tampilan web** | `node cli.js ui` buka dashboard di browser: filter, resep cepat, grafik pengirim, riwayat |
 | 👀 | **Preview dulu** | Lihat jumlah + contoh email (tanggal, pengirim, subjek) tanpa ngubah apa pun |
-| 🗑️ | **Trash, bukan hapus** | Email cuma dipindah ke Trash. Gmail baru hapus permanen setelah 30 hari |
+| 🗑️ | **Trash, bukan hapus** | Email cuma dipindah ke Trash (pakai `batchModify` hingga 1.000 email/request). Gmail baru hapus permanen setelah 30 hari |
+| ⚡ | **Hemat kuota & auto-retry** | 400× lebih hemat kuota Gmail API dibanding buang satu-per-satu, plus otomatis tunggu & ulang kalau kena limit `403`/`429` |
 | ↩️ | **Restore 1 perintah** | Tiap proses buang nyimpen log ID email, jadi bisa dibalikin semuanya |
 | ⭐ | **Email penting dilindungi** | Email berbintang & bertanda "Penting" **selalu** dikecualikan |
 | ✍️ | **Konfirmasi ketik angka** | Harus ngetik jumlah email yang mau dibuang, biar nggak kepencet |
@@ -250,10 +251,10 @@ node cli.js restore logs/trash-2026-12-12T08-00-00-000Z.json
 
 - 🔑 **Nggak ada password yang diminta atau disimpan.** Login lewat OAuth resmi Google.
 - 🏠 **Semua jalan di komputer kamu.** Nggak ada server pihak ketiga; data cuma lewat Google.
-- 🖥️ **Tampilan web cuma bisa dibuka dari komputer ini.** Server-nya cuma dengerin `127.0.0.1`, nolak nama host lain, dan tiap request wajib bawa token acak per sesi, jadi website lain nggak bisa nyuruh dia buang email.
-- 🚫 **Nggak bisa hapus permanen.** Scope-nya cuma `gmail.modify`; tombol "hapus selamanya" tetap di tangan Gmail.
-- 🙈 **File rahasia di-ignore git:** `credentials.json`, `token.json`, dan `logs/` udah masuk `.gitignore`. **Jangan pernah di-share.**
-- ✂️ **Putus akses kapan aja:** buka https://myaccount.google.com/permissions → hapus app-nya, terus hapus `token.json`.
+- 🖥️ **Akses lokal saja:** Aplikasi Desktop (Rust) bicara langsung lewat IPC Tauri v2 **tanpa membuka port HTTP lokal**. Pada versi web Node.js, server hanya mendengarkan `127.0.0.1`, menolak nama host lain, dan mewajibkan token acak per sesi.
+- 🔐 **Penyimpanan kredensial aman:** Aplikasi Desktop menyimpan OAuth client & token di **Windows Credential Manager** (bukan file teks biasa). Di versi Node.js, `credentials.json`, `token.json`, dan `logs/` sudah masuk `.gitignore`. **Jangan pernah di-share.**
+- 🚫 **Nggak bisa hapus permanen.** Scope-nya cuma `gmail.modify`; tombol "hapus selamanya" tetap di tangan Gmail (email hanya diberi label `TRASH`, bisa di-restore 30 hari).
+- ✂️ **Putus akses kapan aja:** di Aplikasi Desktop klik ikon keluar di pojok kiri bawah (di atas `?`), atau buka https://myaccount.google.com/permissions → hapus app-nya (dan hapus `token.json` jika pakai versi Node.js).
 
 ## ❓ FAQ
 
@@ -270,9 +271,15 @@ Nggak. App OAuth-nya kamu bikin sendiri di Google Cloud kamu, jadi wajar belum d
 </details>
 
 <details>
-<summary><b>Berapa lama buat puluhan ribu email?</b></summary>
+<summary><b>Berapa lama buat puluhan ribu email? Apakah aman dari limit kuota Gmail?</b></summary>
 
-Beberapa menit. Tools memproses beberapa email sekaligus, dan kalau kena batas kecepatan dari Google, otomatis nunggu lalu lanjut lagi.
+Biasanya hanya **hitungan detik**. Tools memakai endpoint resmi Gmail **`messages.batchModify`** yang memindahkan hingga **1.000 email per 1 request** (cuma 50 unit kuota per batch — sekitar **400× lebih hemat kuota** dibanding memanggil `/trash` satu-per-satu). Kalau suatu saat inbox sangat besar dan tetap menyentuh batas kuota sementara Google (`403 Quota exceeded`, `429`, atau `5xx`), aplikasi otomatis menunggu dengan *exponential backoff* lalu lanjut lagi.
+</details>
+
+<details>
+<summary><b>Kalau proses berhenti di tengah jalan (misal internet putus atau kena limit), apakah emailnya hilang?</b></summary>
+
+Nggak. Email yang sudah sempat diproses aman di **Trash Gmail** selama 30 hari dan sudah tercatat di **Riwayat** (bisa dibalikin 1 klik lewat tombol **Balikin** atau `node cli.js restore`). Email sisanya sama sekali belum disentuh — cukup klik **Lihat email yang kena** lagi (yang sudah di Trash tidak akan terhitung ulang), lalu lanjutkan buang sisanya.
 </details>
 
 <details>
@@ -294,7 +301,7 @@ gmail-cleaner/
 ├── cli.js            # entry point CLI Node: ui, login, preview, trash, restore
 ├── lib/
 │   ├── auth.js       # OAuth Google + simpan/refresh token (Node)
-│   ├── gmail.js      # panggilan Gmail API (list, trash, untrash) + retry (Node)
+│   ├── gmail.js      # panggilan Gmail API (list, batchModify trash/untrash) + auto-retry (Node)
 │   ├── query.js      # ubah opsi CLI jadi query Gmail + proteksi email penting
 │   └── server.js     # server lokal + API buat tampilan web (token, cek host)
 ├── src-tauri/        # aplikasi desktop Rust (Tauri v2, mandiri tanpa Node.js)
