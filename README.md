@@ -88,8 +88,25 @@ git clone https://github.com/BagusSedana/gmail-cleaner.git
 cd gmail-cleaner
 ```
 
+### 🖥️ Aplikasi Desktop (Rust / Tauri v2 — tanpa Node.js)
+
+Mau jalanin langsung sebagai aplikasi desktop `.exe` mandiri tanpa buka terminal atau install Node.js?
+
+```powershell
+cd src-tauri
+cargo build --release
+```
+
+Hasil binary siap pakai ada di `src-tauri/target/release/gmail-cleaner.exe` (untuk membuat installer Windows NSIS/MSI, jalankan `npx @tauri-apps/cli@2 build` dari root repo).
+
+- **Tanpa port HTTP lokal:** antarmuka bicara langsung ke backend Rust lewat IPC Tauri v2 (bukan server `127.0.0.1:3737`).
+- **Kredensial lebih aman:** klik **Pilih `credentials.json`** langsung dari dalam aplikasi — client & token OAuth disimpan di **Windows Credential Manager**, bukan file plain-text di folder project.
+- **Hardened release:** binary dikompilasi dengan `LTO` + `strip`, DevTools nonaktif di build release, CSP ketat, dan konfirmasi otomatis jika jendela ditutup saat proses masih berjalan.
+
+### 🌐 Versi Node.js (Web UI & CLI)
+
 1. Taruh `credentials.json` dari Google Cloud di folder ini ([cara dapetinnya ⬇️](#%EF%B8%8F-setup-google-sekali-aja-10-menit))
-2. **Paling gampang: buka tampilan web**
+2. **Buka tampilan web:**
    ```powershell
    node cli.js ui
    ```
@@ -259,22 +276,31 @@ Kodenya MIT, jadi boleh. Tapi kalau dipakai akun orang lain lewat web, app OAuth
 
 ```
 gmail-cleaner/
-├── cli.js            # entry point: ui, login, preview, trash, restore
+├── cli.js            # entry point CLI Node: ui, login, preview, trash, restore
 ├── lib/
-│   ├── auth.js       # OAuth Google + simpan/refresh token
-│   ├── gmail.js      # panggilan Gmail API (list, trash, untrash) + retry
+│   ├── auth.js       # OAuth Google + simpan/refresh token (Node)
+│   ├── gmail.js      # panggilan Gmail API (list, trash, untrash) + retry (Node)
 │   ├── query.js      # ubah opsi CLI jadi query Gmail + proteksi email penting
 │   └── server.js     # server lokal + API buat tampilan web (token, cek host)
+├── src-tauri/        # aplikasi desktop Rust (Tauri v2, mandiri tanpa Node.js)
+│   ├── Cargo.toml    # konfigurasi crate + profil release (LTO, strip)
+│   ├── tauri.conf.json
+│   └── src/          # backend Rust murni (query, store, auth, gmail, logs, jobs, commands)
 ├── ui/
-│   └── index.html    # tampilan web (HTML/CSS/JS polos, tanpa framework)
-├── test/             # tes pakai node --test
+│   └── index.html    # tampilan bersama (dipakai aplikasi desktop Tauri & node cli.js ui)
+├── test/             # tes Node pakai node --test
 └── assets/           # banner & demo README
 ```
 
 ## 🧪 Tes
 
 ```powershell
-npm test
+# Tes Node.js
+node --test
+
+# Tes backend Rust (aplikasi desktop)
+cd src-tauri
+cargo test
 ```
 
 ## 🤝 Kontribusi
