@@ -170,19 +170,23 @@ Pastikan project `gmail-cleaner` terpilih di bagian atas, lalu buka **APIs & Ser
 
 ![Klik Download JSON pada popup OAuth client created](assets/setup-6-download.png)
 
-4. **Pasang ke gmail-cleaner:**
-   - **Aplikasi Desktop (Rust):** buka `gmail-cleaner.exe` → klik tombol **Pilih `credentials.json`** di pojok kanan atas → pilih file `client_secret_....json` tadi *(tidak perlu di-rename — otomatis tersimpan aman di Windows Credential Manager)*.
-   - **Versi Node.js / CLI:** rename file hasil download jadi `credentials.json`, lalu taruh di folder project (sebelah `cli.js`).
+### 5. Pasang & Login di Aplikasi (3 Klik)
 
-### 5. Login Google
+**Aplikasi Desktop (Rust — `gmail-cleaner.exe`):**
 
-- **Aplikasi Desktop / Web UI:** klik **Login Google** di pojok kanan atas.
-- **CLI terminal:** jalankan:
-  ```powershell
-  node cli.js login
-  ```
+![Tombol Pilih credentials.json di pojok kanan atas aplikasi gmail-cleaner](assets/setup-7-desktop-import.png)
 
-Browser kebuka → pilih akun Gmail kamu → bakal ada peringatan **"Google hasn't verified this app"**. Itu wajar karena app OAuth-nya buatan kamu sendiri: klik **Continue** → centang izin Gmail → **Continue**. Kalau sukses, status berubah hijau **Tersambung ke Gmail** (di versi Node muncul file `token.json`, di aplikasi desktop token tersimpan di Windows Credential Manager).
+1. Klik **Pilih `credentials.json`** di pojok kanan atas → pilih file `client_secret_....json` hasil download dari Google Cloud *(tidak perlu di-rename — otomatis tersimpan aman di Windows Credential Manager; setelah di-import, file JSON hasil download boleh dihapus kalau kamu cuma pakai aplikasi desktop)*.
+2. Klik **Login Google** → browser akan terbuka → pilih akun Gmail kamu → jika muncul peringatan **"Google hasn't verified this app"**, klik **Continue** *(wajar karena app OAuth-nya buatan kamu sendiri)* → centang izin Gmail → **Continue**.
+3. Setelah status di pojok kanan atas berubah hijau **Tersambung ke Gmail**, klik **Lihat email yang kena** (atau pilih salah satu resep cepat di kolom kiri bawah) untuk mulai preview inbox kamu!
+
+**Versi Node.js / CLI:**
+1. Rename file `client_secret_....json` jadi `credentials.json` lalu taruh di folder project (sebelah `cli.js`).
+2. Jalankan `node cli.js ui` (lalu klik **Login Google**), atau lewat terminal:
+   ```powershell
+   node cli.js login
+   ```
+   Setelah login sukses, akan muncul file `token.json`.
 
 > [!NOTE]
 > Selama app di status Testing, login berlaku ±7 hari. Kalau muncul "Sesi habis", tinggal klik **Login ulang** (atau jalankan `node cli.js login` lagi).
