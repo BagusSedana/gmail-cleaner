@@ -525,8 +525,11 @@
     #logs { flex: 1; display: flex; flex-direction: column; min-height: 110px; }
     .cards-deck { flex: 1 1 0; min-height: 110px; max-height: none; align-content: start; }
   }
+  @media (max-width: 1580px) {
+    .topbar { display: flex; align-items: center; justify-content: space-between; gap: 10px 14px; }
+  }
   @media (max-width: 1260px) {
-    .topbar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 14px; }
+    .topbar { flex-wrap: wrap; }
     .nav-track { order: 3; width: 100%; justify-content: center; }
   }
   @media (max-width: 1180px) {
