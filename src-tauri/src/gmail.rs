@@ -1,0 +1,469 @@
+use crate::auth::TokenManager;
+use crate::error::AppError;
+use async_trait::async_trait;
+use reqwest::Method;
+use serde::{Deserialize, Serialize};
+use std::future::Future;
+use std::sync::Arc;
+use std::time::Duration;
+use tokio::sync::Semaphore;
+use tokio::task::JoinSet;
+use url::Url;
+
+pub const GMAIL_API_BASE: &str = "https://gmail.googleapis.com/gmail/v1/users/me";
+const MAX_RETRIES: u32 = 5;
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct EmailMeta {
+    pub id: String,
+    pub from: String,
+    pub subject: String,
+    pub date: String,
+}
+
+#[async_trait]
+pub trait GmailApi: Send + Sync {
+    async fn list_ids(&self, query: &str) -> Result<Vec<String>, AppError>;
+    async fn get_meta(&self, id: &str) -> Result<EmailMeta, AppError>;
+    async fn trash(&self, id: &str) -> Result<(), AppError>;
+    async fn untrash(&self, id: &str) -> Result<(), AppError>;
+}
+
+#[derive(Deserialize)]
+struct ListMessagesResponse {
+    messages: Option<Vec<MessageRef>>,
+    #[serde(rename = "nextPageToken")]
+    next_page_token: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct MessageRef {
+    id: String,
+}
+
+#[derive(Deserialize)]
+struct MessageMetaResponse {
+    payload: Option<MessagePayload>,
+}
+
+#[derive(Deserialize)]
+struct MessagePayload {
+    headers: Option<Vec<MessageHeader>>,
+}
+
+#[derive(Deserialize)]
+struct MessageHeader {
+    name: String,
+    value: String,
+}
+
+pub struct HttpGmailClient {
+    tokens: Arc<TokenManager>,
+    http: reqwest::Client,
+    base_url: String,
+    base_backoff: Duration,
+}
+
+impl HttpGmailClient {
+    pub fn new(tokens: Arc<TokenManager>, http: reqwest::Client) -> Self {
+        Self::with_base_url(tokens, http, GMAIL_API_BASE, Duration::from_secs(1))
+    }
+
+    pub fn with_base_url(
+        tokens: Arc<TokenManager>,
+        http: reqwest::Client,
+        base_url: impl Into<String>,
+        base_backoff: Duration,
+    ) -> Self {
+        Self {
+            tokens,
+            http,
+            base_url: base_url.into().trim_end_matches('/').to_owned(),
+            base_backoff,
+        }
+    }
+
+    async fn call_json<T: for<'de> Deserialize<'de>>(
+        &self,
+        method: Method,
+        url: Url,
+    ) -> Result<T, AppError> {
+        let mut attempt = 0u32;
+        loop {
+            let bearer = self.tokens.get_access_token().await?;
+            let res = self
+                .http
+                .request(method.clone(), url.clone())
+                .bearer_auth(&bearer)
+                .send()
+                .await
+                .map_err(|e| AppError::internal(format!("Gagal terhubung ke Gmail API: {e}")))?;
+
+            let status = res.status().as_u16();
+            if (status == 429 || status >= 500) && attempt < MAX_RETRIES {
+                let retry_after = res
+                    .headers()
+                    .get("retry-after")
+                    .and_then(|v| v.to_str().ok())
+                    .and_then(|s| s.trim().parse::<u64>().ok())
+                    .map(|secs| Duration::from_secs(secs.min(30)));
+                let delay = retry_after.unwrap_or_else(|| {
+                    let mult = 1u32.checked_shl(attempt).unwrap_or(32);
+                    self.base_backoff.saturating_mul(mult)
+                });
+                tokio::time::sleep(delay).await;
+                attempt += 1;
+                continue;
+            }
+
+            if !res.status().is_success() {
+                let text = res.text().await.unwrap_or_default();
+                let snippet: String = text.chars().take(300).collect();
+                return Err(AppError::bad_request(format!(
+                    "Gmail API {status}: {snippet}"
+                )));
+            }
+
+            return res
+                .json::<T>()
+                .await
+                .map_err(|_| AppError::internal("Respons Gmail API tidak valid."));
+        }
+    }
+
+    fn endpoint(&self, segments: &[&str]) -> Result<Url, AppError> {
+        let mut url = Url::parse(&self.base_url)
+            .map_err(|_| AppError::internal("Base URL Gmail API tidak valid."))?;
+        {
+            let mut segs = url
+                .path_segments_mut()
+                .map_err(|_| AppError::internal("Base URL Gmail API tidak mendukung path."))?;
+            for s in segments {
+                segs.push(s);
+            }
+        }
+        Ok(url)
+    }
+}
+
+#[async_trait]
+impl GmailApi for HttpGmailClient {
+    async fn list_ids(&self, query: &str) -> Result<Vec<String>, AppError> {
+        let mut ids = Vec::new();
+        let mut page_token: Option<String> = None;
+        loop {
+            let mut url = self.endpoint(&["messages"])?;
+            {
+                let mut pairs = url.query_pairs_mut();
+                pairs.append_pair("q", query);
+                pairs.append_pair("maxResults", "500");
+                if let Some(ref pt) = page_token {
+                    pairs.append_pair("pageToken", pt);
+                }
+            }
+            let data: ListMessagesResponse = self.call_json(Method::GET, url).await?;
+            if let Some(msgs) = data.messages {
+                ids.extend(msgs.into_iter().map(|m| m.id));
+            }
+            match data.next_page_token.filter(|s| !s.is_empty()) {
+                Some(next) => page_token = Some(next),
+                None => break,
+            }
+        }
+        Ok(ids)
+    }
+
+    async fn get_meta(&self, id: &str) -> Result<EmailMeta, AppError> {
+        let mut url = self.endpoint(&["messages", id])?;
+        url.query_pairs_mut()
+            .append_pair("format", "metadata")
+            .append_pair("metadataHeaders", "From")
+            .append_pair("metadataHeaders", "Subject")
+            .append_pair("metadataHeaders", "Date");
+        let data: MessageMetaResponse = self.call_json(Method::GET, url).await?;
+        let headers = data
+            .payload
+            .and_then(|p| p.headers)
+            .unwrap_or_default();
+        let header = |name: &str| -> String {
+            headers
+                .iter()
+                .find(|h| h.name.eq_ignore_ascii_case(name))
+                .map(|h| h.value.clone())
+                .unwrap_or_default()
+        };
+        Ok(EmailMeta {
+            id: id.to_owned(),
+            from: header("From"),
+            subject: header("Subject"),
+            date: header("Date"),
+        })
+    }
+
+    async fn trash(&self, id: &str) -> Result<(), AppError> {
+        let url = self.endpoint(&["messages", id, "trash"])?;
+        let _: serde_json::Value = self.call_json(Method::POST, url).await?;
+        Ok(())
+    }
+
+    async fn untrash(&self, id: &str) -> Result<(), AppError> {
+        let url = self.endpoint(&["messages", id, "untrash"])?;
+        let _: serde_json::Value = self.call_json(Method::POST, url).await?;
+        Ok(())
+    }
+}
+
+pub async fn map_limit<T, U, F, Fut>(
+    items: Vec<T>,
+    limit: usize,
+    f: F,
+) -> Result<Vec<U>, AppError>
+where
+    T: Send + 'static,
+    U: Send + 'static,
+    F: Fn(T) -> Fut + Send + Sync + 'static,
+    Fut: Future<Output = Result<U, AppError>> + Send,
+{
+    if items.is_empty() {
+        return Ok(Vec::new());
+    }
+    let total = items.len();
+    let sem = Arc::new(Semaphore::new(limit.max(1)));
+    let f = Arc::new(f);
+    let mut set = JoinSet::new();
+
+    for (idx, item) in items.into_iter().enumerate() {
+        let sem = sem.clone();
+        let f = f.clone();
+        set.spawn(async move {
+            let _permit = sem
+                .acquire_owned()
+                .await
+                .map_err(|_| AppError::internal("Worker semaphore tertutup."))?;
+            let val = f(item).await?;
+            Ok::<(usize, U), AppError>((idx, val))
+        });
+    }
+
+    let mut slots: Vec<Option<U>> = (0..total).map(|_| None).collect();
+    while let Some(joined) = set.join_next().await {
+        match joined {
+            Ok(Ok((idx, val))) => slots[idx] = Some(val),
+            Ok(Err(err)) => {
+                set.abort_all();
+                return Err(err);
+            }
+            Err(_) => {
+                set.abort_all();
+                return Err(AppError::internal("Proses paralel gagal secara tak terduga."));
+            }
+        }
+    }
+
+    Ok(slots.into_iter().map(|s| s.expect("slot filled")).collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::store::{MemSecretStore, OAuthClient, SecretStore, StoredToken};
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::Mutex;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::net::TcpListener;
+
+    #[derive(Clone, Debug)]
+    struct RecordedReq {
+        method: String,
+        target: String,
+        auth: Option<String>,
+    }
+
+    async fn spawn_fake_gmail<F>(handler: F) -> (String, Arc<Mutex<Vec<RecordedReq>>>)
+    where
+        F: Fn(&RecordedReq, usize) -> (u16, String) + Send + Sync + 'static,
+    {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let recorded = Arc::new(Mutex::new(Vec::new()));
+        let rec_bg = recorded.clone();
+        let handler = Arc::new(handler);
+        let counter = Arc::new(AtomicUsize::new(0));
+        tokio::spawn(async move {
+            loop {
+                let Ok((mut sock, _)) = listener.accept().await else {
+                    break;
+                };
+                let rec = rec_bg.clone();
+                let h = handler.clone();
+                let c = counter.clone();
+                tokio::spawn(async move {
+                    let mut buf = vec![0u8; 8192];
+                    let n = sock.read(&mut buf).await.unwrap_or(0);
+                    let raw = String::from_utf8_lossy(&buf[..n]);
+                    let mut lines = raw.lines();
+                    let req_line = lines.next().unwrap_or("");
+                    let mut parts = req_line.split_whitespace();
+                    let method = parts.next().unwrap_or("").to_owned();
+                    let target = parts.next().unwrap_or("").to_owned();
+                    let auth = lines.find_map(|l| {
+                        let (k, v) = l.split_once(':')?;
+                        if k.eq_ignore_ascii_case("authorization") {
+                            Some(v.trim().to_owned())
+                        } else {
+                            None
+                        }
+                    });
+                    let req = RecordedReq {
+                        method,
+                        target,
+                        auth,
+                    };
+                    let call_no = c.fetch_add(1, Ordering::SeqCst) + 1;
+                    let (status, body) = h(&req, call_no);
+                    rec.lock().unwrap().push(req);
+                    let resp = format!(
+                        "HTTP/1.1 {status} OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                        body.len(),
+                        body
+                    );
+                    let _ = sock.write_all(resp.as_bytes()).await;
+                });
+            }
+        });
+        (format!("http://{addr}/gmail/v1/users/me"), recorded)
+    }
+
+    fn make_client(base_url: String) -> HttpGmailClient {
+        let store = Arc::new(MemSecretStore::default());
+        store
+            .save_client(&OAuthClient {
+                client_id: "cid".into(),
+                client_secret: "sec".into(),
+            })
+            .unwrap();
+        store
+            .save_token(&StoredToken {
+                access_token: "TOKEN".into(),
+                refresh_token: Some("RT".into()),
+                expires_at: i64::MAX / 2,
+            })
+            .unwrap();
+        let http = reqwest::Client::new();
+        let tokens = Arc::new(TokenManager::new(
+            store,
+            http.clone(),
+            "http://127.0.0.1:1/unused",
+        ));
+        HttpGmailClient::with_base_url(tokens, http, base_url, Duration::from_millis(5))
+    }
+
+    #[tokio::test]
+    async fn list_ids_follows_pagination_with_bearer_header() {
+        let (base, calls) = spawn_fake_gmail(|req, _| {
+            if req.target.contains("pageToken=p2") {
+                (200, r#"{"messages":[{"id":"c"}]}"#.into())
+            } else {
+                (
+                    200,
+                    r#"{"messages":[{"id":"a"},{"id":"b"}],"nextPageToken":"p2"}"#.into(),
+                )
+            }
+        })
+        .await;
+        let client = make_client(base);
+        let ids = client.list_ids("older_than:3y").await.unwrap();
+        assert_eq!(ids, vec!["a", "b", "c"]);
+        let recorded = calls.lock().unwrap();
+        assert_eq!(recorded.len(), 2);
+        assert!(recorded[0].target.contains("q=older_than%3A3y"));
+        assert!(recorded[0].target.contains("maxResults=500"));
+        assert_eq!(recorded[0].auth.as_deref(), Some("Bearer TOKEN"));
+    }
+
+    #[tokio::test]
+    async fn get_meta_extracts_headers_and_defaults_missing_date() {
+        let (base, _) = spawn_fake_gmail(|_, _| {
+            (
+                200,
+                r#"{"payload":{"headers":[{"name":"from","value":"Toko <a@x.com>"},{"name":"Subject","value":"Promo"}]}}"#
+                    .into(),
+            )
+        })
+        .await;
+        let client = make_client(base);
+        let m = client.get_meta("id1").await.unwrap();
+        assert_eq!(
+            m,
+            EmailMeta {
+                id: "id1".into(),
+                from: "Toko <a@x.com>".into(),
+                subject: "Promo".into(),
+                date: String::new(),
+            }
+        );
+    }
+
+    #[tokio::test]
+    async fn trash_and_untrash_hit_expected_post_endpoints() {
+        let (base, calls) = spawn_fake_gmail(|_, _| (200, "{}".into())).await;
+        let client = make_client(base);
+        client.trash("id1").await.unwrap();
+        client.untrash("id1").await.unwrap();
+        let recorded = calls.lock().unwrap();
+        assert_eq!(recorded[0].method, "POST");
+        assert_eq!(recorded[0].target, "/gmail/v1/users/me/messages/id1/trash");
+        assert_eq!(recorded[1].method, "POST");
+        assert_eq!(recorded[1].target, "/gmail/v1/users/me/messages/id1/untrash");
+    }
+
+    #[tokio::test]
+    async fn four_xx_fails_immediately_without_retry() {
+        let (base, calls) = spawn_fake_gmail(|_, _| (403, r#"{"error":"nope"}"#.into())).await;
+        let client = make_client(base);
+        let err = client.trash("x").await.unwrap_err();
+        assert!(err.error.contains("403"));
+        assert_eq!(calls.lock().unwrap().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn retries_429_and_500_with_backoff_until_success() {
+        let (base, calls) = spawn_fake_gmail(|_, n| match n {
+            1 => (429, r#"{"error":"rate"}"#.into()),
+            2 => (503, r#"{"error":"busy"}"#.into()),
+            _ => (200, "{}".into()),
+        })
+        .await;
+        let client = make_client(base);
+        client.trash("id1").await.unwrap();
+        assert_eq!(calls.lock().unwrap().len(), 3);
+    }
+
+    #[tokio::test]
+    async fn map_limit_bounds_concurrency_and_preserves_order() {
+        let running = Arc::new(AtomicUsize::new(0));
+        let max_seen = Arc::new(AtomicUsize::new(0));
+        let r = running.clone();
+        let m = max_seen.clone();
+        let out = map_limit(vec![1usize, 2, 3, 4, 5, 6], 2, move |x| {
+            let r = r.clone();
+            let m = m.clone();
+            async move {
+                let now = r.fetch_add(1, Ordering::SeqCst) + 1;
+                m.fetch_max(now, Ordering::SeqCst);
+                tokio::time::sleep(Duration::from_millis(10)).await;
+                r.fetch_sub(1, Ordering::SeqCst);
+                Ok(x * 10)
+            }
+        })
+        .await
+        .unwrap();
+        assert_eq!(out, vec![10, 20, 30, 40, 50, 60]);
+        assert_eq!(max_seen.load(Ordering::SeqCst), 2);
+
+        let empty: Vec<usize> = map_limit(Vec::<usize>::new(), 5, |x| async move { Ok(x) })
+            .await
+            .unwrap();
+        assert!(empty.is_empty());
+    }
+}
