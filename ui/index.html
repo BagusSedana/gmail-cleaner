@@ -41,8 +41,8 @@
   /* Rangka */
   .app { display: grid; grid-template-columns: 76px 1fr; min-height: 100vh; }
   .rail { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 24px 0; }
-  .rail a { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--card); color: var(--fg); transition: background .2s var(--ease), color .2s var(--ease); }
-  .rail a:hover { background: #dfe3ea; }
+  .rail a, .rail button { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--card); color: var(--fg); cursor: pointer; transition: background .2s var(--ease), color .2s var(--ease); }
+  .rail a:hover, .rail button:hover { background: #dfe3ea; }
   .rail a.active { background: var(--black); color: #fff; }
   .rail .spacer { flex: 1; }
   .content { padding: 24px 28px 64px 4px; min-width: 0; }
@@ -248,6 +248,7 @@
   <symbol id="i-tag" viewBox="0 0 24 24"><path d="M20 12 12 20 4 12V4h8z"/><circle cx="8.5" cy="8.5" r="1.5"/></symbol>
   <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 1 1 12 0v5l2 2H4z"/><path d="M10 21h4"/></symbol>
   <symbol id="i-paperclip" viewBox="0 0 24 24"><path d="m21 11-8.5 8.5a5 5 0 0 1-7-7L14 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 7"/></symbol>
+  <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></symbol>
 </svg>
 
 <div class="app">
@@ -258,6 +259,7 @@
     <a href="#trashPanel" aria-label="Buang ke Trash"><svg class="icon"><use href="#i-trash"/></svg></a>
     <a href="#riwayat" aria-label="Riwayat"><svg class="icon"><use href="#i-clock"/></svg></a>
     <span class="spacer"></span>
+    <button type="button" id="logoutRailBtn" hidden aria-label="Keluar & ganti credentials" title="Keluar & ganti credentials"><svg class="icon"><use href="#i-logout"/></svg></button>
     <a href="https://github.com/BagusSedana/gmail-cleaner#-faq" target="_blank" rel="noopener" aria-label="Bantuan"><svg class="icon"><use href="#i-help"/></svg></a>
   </nav>
 
@@ -272,6 +274,7 @@
       </div>
       <div class="account">
         <span id="status" class="status">Mengecek…</span>
+        <button id="credsBtn" class="btn ghost small" hidden>Ganti credentials</button>
         <button id="loginBtn" class="btn ghost small" hidden>Login Google</button>
       </div>
     </header>
@@ -429,12 +432,42 @@
 
 <script>
 const TOKEN = document.querySelector('meta[name=token]').content;
+const TAURI = window.__TAURI__;
+const IS_TAURI = Boolean(TAURI?.core?.invoke);
 const $ = (id) => document.getElementById(id);
 const fmt = (n) => n.toLocaleString('id-ID');
 const COLORS = ['#f97316', '#3b82f6', '#7c3aed', '#14b8a6', '#e9ecf1'];
-let lastFilters = null, lastCount = 0, polling = null;
+let lastFilters = null, lastCount = 0, polling = null, statusTimer = null, lastFinishedJobId = null;
+
+async function invokeTauri(cmd, args) {
+  try {
+    return await TAURI.core.invoke(cmd, args);
+  } catch (err) {
+    if (err && typeof err === 'object') {
+      throw Object.assign(new Error(err.error || 'Ada yang salah.'), err);
+    }
+    throw new Error(String(err || 'Ada yang salah.'));
+  }
+}
 
 async function api(path, body) {
+  if (IS_TAURI) {
+    const key = `${body ? 'POST' : 'GET'} ${path}`;
+    if (key === 'GET /api/status') return invokeTauri('get_status');
+    if (key === 'POST /api/login') return invokeTauri('start_login');
+    if (key === 'POST /api/preview') return invokeTauri('preview_emails', { filters: body.filters, show: body.show });
+    if (key === 'POST /api/trash') {
+      const lim = parseInt(body.limit, 10);
+      return invokeTauri('trash_emails', {
+        filters: body.filters,
+        limit: lim > 0 ? lim : null,
+        confirm: String(body.confirm ?? ''),
+      });
+    }
+    if (key === 'POST /api/restore') return invokeTauri('restore_emails', { file: body.file });
+    if (key === 'GET /api/logs') return invokeTauri('get_logs');
+    throw new Error(`Endpoint tidak dikenal: ${key}`);
+  }
   const res = await fetch(path, {
     method: body ? 'POST' : 'GET',
     headers: { 'x-token': TOKEN, 'Content-Type': 'application/json' },
@@ -446,27 +479,81 @@ async function api(path, body) {
 }
 function showError(id, msg) { const el = $(id); el.textContent = msg || ''; el.hidden = !msg; }
 
+async function pickCredentials() {
+  try {
+    await invokeTauri('import_credentials');
+    await refreshStatus();
+  } catch (err) {
+    const st = $('status');
+    st.className = 'status warn';
+    st.textContent = err.message;
+  }
+}
+
 // Status akun
 async function refreshStatus() {
+  if (statusTimer) { clearTimeout(statusTimer); statusTimer = null; }
   const s = await api('/api/status');
-  const st = $('status'), btn = $('loginBtn');
-  st.className = 'status'; btn.hidden = true;
+  const st = $('status'), btn = $('loginBtn'), credsBtn = $('credsBtn'), logoutBtn = $('logoutRailBtn');
+  st.className = 'status';
+  btn.hidden = true;
+  credsBtn.hidden = true;
+  logoutBtn.hidden = true;
+  btn.dataset.action = 'login';
+
   if (!s.credentials) {
     st.classList.add('warn');
     st.innerHTML = 'Belum ada credentials.json. <a href="https://github.com/BagusSedana/gmail-cleaner#%EF%B8%8F-setup-google-sekali-aja-10-menit" target="_blank" rel="noopener">Cara setup</a>';
+    if (IS_TAURI) {
+      btn.hidden = false;
+      btn.textContent = 'Pilih credentials.json';
+      btn.dataset.action = 'import';
+    }
   } else if (s.login.running) {
     st.classList.add('warn'); st.textContent = 'Selesaikan login di tab Google…';
-    setTimeout(refreshStatus, 2000);
+    if (IS_TAURI) {
+      btn.hidden = false;
+      btn.textContent = 'Batal';
+      btn.dataset.action = 'cancel';
+    }
+    statusTimer = setTimeout(refreshStatus, 2000);
   } else if (!s.loggedIn) {
     st.classList.add('warn'); st.textContent = s.login.error ? `Login gagal: ${s.login.error}` : 'Belum login';
+    if (IS_TAURI) credsBtn.hidden = false;
     btn.hidden = false; btn.textContent = 'Login Google';
   } else {
     st.classList.add('ok'); st.textContent = 'Tersambung ke Gmail';
     btn.hidden = false; btn.textContent = 'Login ulang';
+    if (IS_TAURI) logoutBtn.hidden = false;
   }
   if (s.job?.status === 'running') watchJob();
 }
-$('loginBtn').onclick = async () => { await api('/api/login', {}); refreshStatus(); };
+$('loginBtn').onclick = async () => {
+  const action = $('loginBtn').dataset.action || 'login';
+  if (IS_TAURI && action === 'import') return pickCredentials();
+  if (IS_TAURI && action === 'cancel') {
+    await invokeTauri('cancel_login');
+    return refreshStatus();
+  }
+  try {
+    await api('/api/login', {});
+    await refreshStatus();
+  } catch (err) {
+    const st = $('status');
+    st.className = 'status warn';
+    st.textContent = err.message;
+  }
+};
+$('credsBtn').onclick = () => pickCredentials();
+$('logoutRailBtn').onclick = async () => {
+  if (!confirm('Keluar dari akun Gmail di aplikasi ini?')) return;
+  try {
+    await invokeTauri('clear_credentials', { includeClient: false });
+    await refreshStatus();
+  } catch (err) {
+    showError('logError', err.message);
+  }
+};
 
 // Filter
 function syncPills() {
@@ -616,6 +703,34 @@ $('trashBtn').onclick = async () => {
 };
 
 // Progres buang / balikin
+function applyJobUpdate(job) {
+  if (!job) return;
+  $('trashPanel').hidden = false;
+  $('jobBox').hidden = false;
+  const pct = job.total ? Math.round((job.done / job.total) * 100) : 0;
+  $('bar').style.width = pct + '%';
+  document.querySelector('.progress').setAttribute('aria-valuenow', pct);
+  const verb = job.type === 'trash' ? 'Membuang' : 'Mengembalikan';
+  if (job.status === 'running') { $('jobText').textContent = `${verb} ${fmt(job.done)} dari ${fmt(job.total)} email…`; return; }
+  if (polling) { clearInterval(polling); polling = null; }
+  if (job.status === 'error') {
+    $('jobText').textContent = `Berhenti di ${fmt(job.done)} dari ${fmt(job.total)} email.`;
+    showError('trashError', job.error);
+  } else {
+    $('jobText').replaceChildren();
+    const msg = document.createElement('span'); msg.className = 'done';
+    msg.innerHTML = '<svg class="icon"><use href="#i-check"/></svg>';
+    msg.append(job.type === 'trash'
+      ? `${fmt(job.done)} email masuk Trash. Gmail menghapusnya permanen setelah 30 hari.`
+      : `${fmt(job.done)} email udah balik dari Trash.`);
+    $('jobText').append(msg);
+  }
+  if (lastFinishedJobId !== job.id) {
+    lastFinishedJobId = job.id;
+    loadLogs();
+  }
+}
+
 function watchJob() {
   if (polling) return;
   $('trashPanel').hidden = false;
@@ -626,29 +741,12 @@ function watchJob() {
       ({ job } = await api('/api/status'));
     } catch {
       clearInterval(polling); polling = null;
-      showError('trashError', 'Koneksi ke gmail-cleaner putus. Jalankan lagi "node cli.js ui", lalu cek Riwayat.');
+      showError('trashError', IS_TAURI
+        ? 'Koneksi ke proses gmail-cleaner terganggu. Coba cek Riwayat.'
+        : 'Koneksi ke gmail-cleaner putus. Jalankan lagi "node cli.js ui", lalu cek Riwayat.');
       return;
     }
-    if (!job) return;
-    const pct = job.total ? Math.round((job.done / job.total) * 100) : 0;
-    $('bar').style.width = pct + '%';
-    document.querySelector('.progress').setAttribute('aria-valuenow', pct);
-    const verb = job.type === 'trash' ? 'Membuang' : 'Mengembalikan';
-    if (job.status === 'running') { $('jobText').textContent = `${verb} ${fmt(job.done)} dari ${fmt(job.total)} email…`; return; }
-    clearInterval(polling); polling = null;
-    if (job.status === 'error') {
-      $('jobText').textContent = `Berhenti di ${fmt(job.done)} dari ${fmt(job.total)} email.`;
-      showError('trashError', job.error);
-    } else {
-      $('jobText').replaceChildren();
-      const msg = document.createElement('span'); msg.className = 'done';
-      msg.innerHTML = '<svg class="icon"><use href="#i-check"/></svg>';
-      msg.append(job.type === 'trash'
-        ? `${fmt(job.done)} email masuk Trash. Gmail menghapusnya permanen setelah 30 hari.`
-        : `${fmt(job.done)} email udah balik dari Trash.`);
-      $('jobText').append(msg);
-    }
-    loadLogs();
+    applyJobUpdate(job);
   }, 800);
 }
 
@@ -697,6 +795,16 @@ railLinks.forEach((a) => {
   if (el) io.observe(el);
   a.addEventListener('click', () => railLinks.forEach((x) => x.classList.toggle('active', x === a)));
 });
+
+if (IS_TAURI) {
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest('a[target="_blank"]');
+    if (!a || !a.href) return;
+    e.preventDefault();
+    invokeTauri('open_external_url', { url: a.href }).catch((err) => showError('previewError', err.message));
+  });
+  TAURI.event?.listen?.('job-progress', ({ payload }) => applyJobUpdate(payload)).catch(() => {});
+}
 
 refreshStatus().catch((err) => { $('status').textContent = err.message; });
 loadLogs();
