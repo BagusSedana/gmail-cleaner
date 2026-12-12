@@ -134,68 +134,47 @@ Hasil binary siap pakai ada di `src-tauri/target/release/gmail-cleaner.exe` (unt
 
 Tools ini pakai **OAuth app milik kamu sendiri**, jadi data email nggak lewat server siapa pun selain Google.
 
-<details>
-<summary><b>1. Bikin project di Google Cloud</b></summary>
+### 1. Bikin project di Google Cloud
 
 1. Buka https://console.cloud.google.com/ → login pakai akun Gmail yang mau dibersihin.
 2. Klik pilihan project di atas → **New Project** → kasih nama bebas (misal `gmail-cleaner`) → **Create**.
 
-<p align="center">
-  <img src="assets/setup-1-project.png" alt="Membuat New Project gmail-cleaner di Google Cloud Console" width="85%">
-</p>
-</details>
+![Membuat New Project gmail-cleaner di Google Cloud Console](assets/setup-1-project.png)
 
-<details>
-<summary><b>2. Aktifin Gmail API</b></summary>
+### 2. Aktifin Gmail API
 
 Pastikan project `gmail-cleaner` terpilih di bagian atas, lalu buka **APIs & Services → Library** → cari **Gmail API** → klik **Enable**.
 
-<p align="center">
-  <img src="assets/setup-2-gmail-api.png" alt="Mengaktifkan Gmail API di Google Cloud Console" width="85%">
-</p>
-</details>
+![Mengaktifkan Gmail API di Google Cloud Console](assets/setup-2-gmail-api.png)
 
-<details>
-<summary><b>3. Atur layar izin (Google Auth Platform / OAuth consent screen)</b></summary>
+### 3. Atur layar izin (Google Auth Platform / OAuth consent screen)
 
 1. Buka **Google Auth Platform** (sebelumnya **APIs & Services → OAuth consent screen**) → **Get started**.
 2. Isi nama app (`gmail-cleaner`) + email kamu. Pada bagian **Audience**, pilih **External** → isi **Contact Information** → **Finish / Create**.
 
-<p align="center">
-  <img src="assets/setup-3-audience.png" alt="Memilih Audience External di Google Auth Platform" width="85%">
-</p>
+![Memilih Audience External di Google Auth Platform](assets/setup-3-audience.png)
 
 3. Masuk menu **Audience** → di bagian **Test users**, klik **+ Add users** → masukkan **alamat Gmail kamu sendiri** → **Save**.
    Biarkan **Publishing status** tetap di **Testing**, nggak usah di-publish.
 
-<p align="center">
-  <img src="assets/setup-4-test-users.png" alt="Menambahkan email sendiri di bagian Test users dengan status Testing" width="85%">
-</p>
-</details>
+![Menambahkan email sendiri di bagian Test users dengan status Testing](assets/setup-4-test-users.png)
 
-<details>
-<summary><b>4. Bikin OAuth client & Download JSON</b></summary>
+### 4. Bikin OAuth client & Download JSON
 
 1. Masuk menu **Clients** (atau **APIs & Services → Credentials**) → **+ Create client** (**Create credentials → OAuth client ID**).
 2. Pada **Application type**, pilih **Desktop app** → beri nama bebas (misal `gmail-cleaner desktop`) → klik **Create**.
 
-<p align="center">
-  <img src="assets/setup-5-client.png" alt="Membuat OAuth client ID bertipe Desktop app" width="85%">
-</p>
+![Membuat OAuth client ID bertipe Desktop app](assets/setup-5-client.png)
 
 3. Pada popup **OAuth client created**, klik **Download JSON** *(simpan file `client_secret_....json` ini dan jangan pernah dibagikan)*.
 
-<p align="center">
-  <img src="assets/setup-6-download.png" alt="Klik Download JSON pada popup OAuth client created" width="85%">
-</p>
+![Klik Download JSON pada popup OAuth client created](assets/setup-6-download.png)
 
 4. **Pasang ke gmail-cleaner:**
    - **Aplikasi Desktop (Rust):** buka `gmail-cleaner.exe` → klik tombol **Pilih `credentials.json`** di pojok kanan atas → pilih file `client_secret_....json` tadi *(tidak perlu di-rename — otomatis tersimpan aman di Windows Credential Manager)*.
    - **Versi Node.js / CLI:** rename file hasil download jadi `credentials.json`, lalu taruh di folder project (sebelah `cli.js`).
-</details>
 
-<details>
-<summary><b>5. Login Google</b></summary>
+### 5. Login Google
 
 - **Aplikasi Desktop / Web UI:** klik **Login Google** di pojok kanan atas.
 - **CLI terminal:** jalankan:
@@ -207,7 +186,6 @@ Browser kebuka → pilih akun Gmail kamu → bakal ada peringatan **"Google hasn
 
 > [!NOTE]
 > Selama app di status Testing, login berlaku ±7 hari. Kalau muncul "Sesi habis", tinggal klik **Login ulang** (atau jalankan `node cli.js login` lagi).
-</details>
 
 ## 🧹 Cara pakai
 
