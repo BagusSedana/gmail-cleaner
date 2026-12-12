@@ -10,7 +10,7 @@ Preview dulu, buang ke Trash, bisa di-restore. Pakai Gmail API resmi, tanpa kasi
 [![Node.js](https://img.shields.io/badge/node-%E2%89%A520-339933?style=for-the-badge&logo=nodedotjs&logoColor=white)](https://nodejs.org)
 [![Dependencies](https://img.shields.io/badge/dependencies-0-2ea44f?style=for-the-badge)](package.json)
 [![License](https://img.shields.io/badge/license-MIT-blue?style=for-the-badge)](LICENSE)
-[![Tests](https://img.shields.io/badge/tests-node%20--test-f59e0b?style=for-the-badge)](test)
+[![Tests](https://img.shields.io/badge/tests-10%20passing-f59e0b?style=for-the-badge)](test)
 [![Stars](https://img.shields.io/github/stars/BagusSedana/gmail-cleaner?style=for-the-badge&logo=github&color=f43f5e)](https://github.com/BagusSedana/gmail-cleaner/stargazers)
 
 [![Windows](https://img.shields.io/badge/Windows-0078D6?style=flat-square&logo=windows&logoColor=white)](#-mulai-cepat)
@@ -51,7 +51,7 @@ Inbox 30.000+ email, storage Google hampir penuh, isinya promo marketplace dari 
 ## 🔄 Alurnya
 
 ```mermaid
-flowchart LR
+flowchart TD
     A[🔑 login<br/>sekali aja] --> B[👀 preview<br/>cek jumlah & contoh]
     B -->|cocok| C[🗑️ trash<br/>ketik angka konfirmasi]
     B -->|belum pas| B2[✏️ ubah filter] --> B
