@@ -711,12 +711,13 @@ function applyJobUpdate(job) {
   $('bar').style.width = pct + '%';
   document.querySelector('.progress').setAttribute('aria-valuenow', pct);
   const verb = job.type === 'trash' ? 'Membuang' : 'Mengembalikan';
-  if (job.status === 'running') { $('jobText').textContent = `${verb} ${fmt(job.done)} dari ${fmt(job.total)} email…`; return; }
+  if (job.status === 'running') { showError('trashError', ''); $('jobText').textContent = `${verb} ${fmt(job.done)} dari ${fmt(job.total)} email…`; return; }
   if (polling) { clearInterval(polling); polling = null; }
   if (job.status === 'error') {
     $('jobText').textContent = `Berhenti di ${fmt(job.done)} dari ${fmt(job.total)} email.`;
     showError('trashError', job.error);
   } else {
+    showError('trashError', '');
     $('jobText').replaceChildren();
     const msg = document.createElement('span'); msg.className = 'done';
     msg.innerHTML = '<svg class="icon"><use href="#i-check"/></svg>';

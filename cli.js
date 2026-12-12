@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { buildQuery } from './lib/query.js';
-import { createGmail, mapLimit } from './lib/gmail.js';
+import { BATCH_SIZE, createGmail, mapLimit } from './lib/gmail.js';
 import { loadClient, login, tokenProvider, openBrowser } from './lib/auth.js';
 import { createApp, listen } from './lib/server.js';
 
@@ -104,10 +104,12 @@ async function cmdTrash(values) {
   await writeFile(logFile, JSON.stringify({ query: q, ids }, null, 2));
 
   let done = 0;
-  await mapLimit(ids, CONCURRENCY, async (id) => {
-    await gmail.trash(id);
-    progress('Membuang ke Trash')(++done);
-  });
+  for (let i = 0; i < ids.length; i += BATCH_SIZE) {
+    const chunk = ids.slice(i, i + BATCH_SIZE);
+    await gmail.trashBatch(chunk);
+    done += chunk.length;
+    progress('Membuang ke Trash')(done);
+  }
   console.log(`\n✅ ${done} email masuk Trash. Gmail otomatis hapus permanen setelah 30 hari.`);
   console.log(`Nyesel? Jalankan: node cli.js restore ${logFile}`);
 }
@@ -117,10 +119,12 @@ async function cmdRestore(file) {
   const { ids } = JSON.parse(await readFile(file, 'utf8'));
   const gmail = await gmailClient();
   let done = 0;
-  await mapLimit(ids, CONCURRENCY, async (id) => {
-    await gmail.untrash(id);
-    progress('Mengembalikan')(++done);
-  });
+  for (let i = 0; i < ids.length; i += BATCH_SIZE) {
+    const chunk = ids.slice(i, i + BATCH_SIZE);
+    await gmail.untrashBatch(chunk);
+    done += chunk.length;
+    progress('Mengembalikan')(done);
+  }
   console.log(`\n✅ ${done} email dikembalikan dari Trash.`);
 }
 

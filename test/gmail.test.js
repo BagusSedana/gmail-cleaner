@@ -58,3 +58,25 @@ test('mapLimit jaga jumlah paralel & urutan hasil', async () => {
   assert.deepEqual(out, [10, 20, 30, 40, 50, 60]);
   assert.equal(max, 2);
 });
+
+test('batchTrash & batchUntrash pakai /messages/batchModify dengan 204 kosong', async () => {
+  const { fn, calls } = fakeFetch(() => ({ status: 204, body: '' }));
+  const g = createGmail(token, fn);
+  await g.trashBatch(['m1', 'm2']);
+  await g.untrashBatch(['m1', 'm2']);
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].url.pathname, '/gmail/v1/users/me/messages/batchModify');
+  assert.deepEqual(JSON.parse(calls[0].init.body), { ids: ['m1', 'm2'], addLabelIds: ['TRASH'] });
+  assert.equal(calls[1].url.pathname, '/gmail/v1/users/me/messages/batchModify');
+  assert.deepEqual(JSON.parse(calls[1].init.body), { ids: ['m1', 'm2'], removeLabelIds: ['TRASH'] });
+});
+
+test('error 403 Quota exceeded diulang sampai sukses', async () => {
+  const { fn, calls } = fakeFetch((_u, _i, n) =>
+    n === 1
+      ? { status: 403, body: { error: { code: 403, message: "Quota exceeded for quota metric 'Total Query Cost'" } } }
+      : { status: 204, body: '' },
+  );
+  await createGmail(token, fn, { baseBackoffMs: 5 }).trashBatch(['m1']);
+  assert.equal(calls.length, 2);
+});

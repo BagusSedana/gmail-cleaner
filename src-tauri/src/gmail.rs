@@ -11,7 +11,19 @@ use tokio::task::JoinSet;
 use url::Url;
 
 pub const GMAIL_API_BASE: &str = "https://gmail.googleapis.com/gmail/v1/users/me";
-const MAX_RETRIES: u32 = 5;
+pub const BATCH_SIZE: usize = 1000;
+const MAX_RETRIES: u32 = 6;
+
+fn is_quota_rate_limit(status: u16, body: &str) -> bool {
+    if status != 403 {
+        return false;
+    }
+    let lower = body.to_ascii_lowercase();
+    lower.contains("ratelimitexceeded")
+        || lower.contains("userratelimitexceeded")
+        || lower.contains("quotaexceeded")
+        || lower.contains("quota exceeded")
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct EmailMeta {
@@ -27,6 +39,12 @@ pub trait GmailApi: Send + Sync {
     async fn get_meta(&self, id: &str) -> Result<EmailMeta, AppError>;
     async fn trash(&self, id: &str) -> Result<(), AppError>;
     async fn untrash(&self, id: &str) -> Result<(), AppError>;
+    async fn trash_batch(&self, _ids: &[String]) -> Result<(), AppError> {
+        Err(AppError::internal("todo"))
+    }
+    async fn untrash_batch(&self, _ids: &[String]) -> Result<(), AppError> {
+        Err(AppError::internal("todo"))
+    }
 }
 
 #[derive(Deserialize)]
@@ -83,32 +101,43 @@ impl HttpGmailClient {
         }
     }
 
-    async fn call_json<T: for<'de> Deserialize<'de>>(
+    async fn send_with_retry(
         &self,
         method: Method,
         url: Url,
-    ) -> Result<T, AppError> {
+        json_body: Option<&serde_json::Value>,
+    ) -> Result<String, AppError> {
         let mut attempt = 0u32;
         loop {
             let bearer = self.tokens.get_access_token().await?;
-            let res = self
+            let mut req = self
                 .http
                 .request(method.clone(), url.clone())
-                .bearer_auth(&bearer)
+                .bearer_auth(&bearer);
+            if let Some(body) = json_body {
+                req = req.json(body);
+            }
+            let res = req
                 .send()
                 .await
                 .map_err(|e| AppError::internal(format!("Gagal terhubung ke Gmail API: {e}")))?;
 
             let status = res.status().as_u16();
-            if (status == 429 || status >= 500) && attempt < MAX_RETRIES {
-                let retry_after = res
-                    .headers()
-                    .get("retry-after")
-                    .and_then(|v| v.to_str().ok())
-                    .and_then(|s| s.trim().parse::<u64>().ok())
-                    .map(|secs| Duration::from_secs(secs.min(30)));
+            let retry_after = res
+                .headers()
+                .get("retry-after")
+                .and_then(|v| v.to_str().ok())
+                .and_then(|s| s.trim().parse::<u64>().ok())
+                .map(|secs| Duration::from_secs(secs.min(60)));
+            let is_success = res.status().is_success();
+            let text = res.text().await.unwrap_or_default();
+
+            if !is_success
+                && (status == 429 || status >= 500 || is_quota_rate_limit(status, &text))
+                && attempt < MAX_RETRIES
+            {
                 let delay = retry_after.unwrap_or_else(|| {
-                    let mult = 1u32.checked_shl(attempt).unwrap_or(32);
+                    let mult = 1u32.checked_shl(attempt).unwrap_or(64);
                     self.base_backoff.saturating_mul(mult)
                 });
                 tokio::time::sleep(delay).await;
@@ -116,19 +145,50 @@ impl HttpGmailClient {
                 continue;
             }
 
-            if !res.status().is_success() {
-                let text = res.text().await.unwrap_or_default();
+            if !is_success {
                 let snippet: String = text.chars().take(300).collect();
                 return Err(AppError::bad_request(format!(
                     "Gmail API {status}: {snippet}"
                 )));
             }
 
-            return res
-                .json::<T>()
-                .await
-                .map_err(|_| AppError::internal("Respons Gmail API tidak valid."));
+            return Ok(text);
         }
+    }
+
+    async fn call_json<T: for<'de> Deserialize<'de>>(
+        &self,
+        method: Method,
+        url: Url,
+    ) -> Result<T, AppError> {
+        let text = self.send_with_retry(method, url, None).await?;
+        serde_json::from_str(&text)
+            .map_err(|_| AppError::internal("Respons Gmail API tidak valid."))
+    }
+
+    async fn batch_modify_chunks(
+        &self,
+        ids: &[String],
+        add_labels: &[&str],
+        remove_labels: &[&str],
+    ) -> Result<(), AppError> {
+        if ids.is_empty() {
+            return Ok(());
+        }
+        let url = self.endpoint(&["messages", "batchModify"])?;
+        for chunk in ids.chunks(BATCH_SIZE) {
+            let mut body = serde_json::Map::new();
+            body.insert("ids".into(), serde_json::json!(chunk));
+            if !add_labels.is_empty() {
+                body.insert("addLabelIds".into(), serde_json::json!(add_labels));
+            }
+            if !remove_labels.is_empty() {
+                body.insert("removeLabelIds".into(), serde_json::json!(remove_labels));
+            }
+            self.send_with_retry(Method::POST, url.clone(), Some(&serde_json::Value::Object(body)))
+                .await?;
+        }
+        Ok(())
     }
 
     fn endpoint(&self, segments: &[&str]) -> Result<Url, AppError> {
@@ -211,6 +271,14 @@ impl GmailApi for HttpGmailClient {
         let _: serde_json::Value = self.call_json(Method::POST, url).await?;
         Ok(())
     }
+
+    async fn trash_batch(&self, ids: &[String]) -> Result<(), AppError> {
+        self.batch_modify_chunks(ids, &["TRASH"], &[]).await
+    }
+
+    async fn untrash_batch(&self, ids: &[String]) -> Result<(), AppError> {
+        self.batch_modify_chunks(ids, &[], &["TRASH"]).await
+    }
 }
 
 pub async fn map_limit<T, U, F, Fut>(
@@ -277,6 +345,7 @@ mod tests {
         method: String,
         target: String,
         auth: Option<String>,
+        body: String,
     }
 
     async fn spawn_fake_gmail<F>(handler: F) -> (String, Arc<Mutex<Vec<RecordedReq>>>)
@@ -298,10 +367,11 @@ mod tests {
                 let h = handler.clone();
                 let c = counter.clone();
                 tokio::spawn(async move {
-                    let mut buf = vec![0u8; 8192];
+                    let mut buf = vec![0u8; 65536];
                     let n = sock.read(&mut buf).await.unwrap_or(0);
                     let raw = String::from_utf8_lossy(&buf[..n]);
-                    let mut lines = raw.lines();
+                    let (head, body_part) = raw.split_once("\r\n\r\n").unwrap_or((&raw, ""));
+                    let mut lines = head.lines();
                     let req_line = lines.next().unwrap_or("");
                     let mut parts = req_line.split_whitespace();
                     let method = parts.next().unwrap_or("").to_owned();
@@ -318,15 +388,20 @@ mod tests {
                         method,
                         target,
                         auth,
+                        body: body_part.to_owned(),
                     };
                     let call_no = c.fetch_add(1, Ordering::SeqCst) + 1;
                     let (status, body) = h(&req, call_no);
                     rec.lock().unwrap().push(req);
-                    let resp = format!(
-                        "HTTP/1.1 {status} OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
-                        body.len(),
-                        body
-                    );
+                    let resp = if status == 204 {
+                        "HTTP/1.1 204 No Content\r\nConnection: close\r\n\r\n".to_owned()
+                    } else {
+                        format!(
+                            "HTTP/1.1 {status} OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                            body.len(),
+                            body
+                        )
+                    };
                     let _ = sock.write_all(resp.as_bytes()).await;
                 });
             }
@@ -465,5 +540,45 @@ mod tests {
             .await
             .unwrap();
         assert!(empty.is_empty());
+    }
+
+    #[tokio::test]
+    async fn retries_403_quota_exceeded_but_fails_permission_403() {
+        let (base, calls) = spawn_fake_gmail(|_, n| match n {
+            1 => (
+                403,
+                r#"{"error":{"code":403,"message":"Quota exceeded for quota metric 'Total Query Cost' and limit 'Units per minute per user'","errors":[{"reason":"rateLimitExceeded"}]}}"#
+                    .into(),
+            ),
+            _ => (200, "{}".into()),
+        })
+        .await;
+        let client = make_client(base);
+        client.trash("id1").await.unwrap();
+        assert_eq!(calls.lock().unwrap().len(), 2);
+    }
+
+    #[tokio::test]
+    async fn batch_trash_and_untrash_use_batch_modify_and_handle_204() {
+        let (base, calls) = spawn_fake_gmail(|_, _| (204, String::new())).await;
+        let client = make_client(base);
+        let ids = vec!["m1".to_owned(), "m2".to_owned()];
+
+        client.trash_batch(&ids).await.unwrap();
+        client.untrash_batch(&ids).await.unwrap();
+
+        let recorded = calls.lock().unwrap();
+        assert_eq!(recorded.len(), 2);
+        assert_eq!(recorded[0].method, "POST");
+        assert_eq!(recorded[0].target, "/gmail/v1/users/me/messages/batchModify");
+        let b0: serde_json::Value = serde_json::from_str(&recorded[0].body).unwrap();
+        assert_eq!(b0["ids"], serde_json::json!(["m1", "m2"]));
+        assert_eq!(b0["addLabelIds"], serde_json::json!(["TRASH"]));
+
+        assert_eq!(recorded[1].method, "POST");
+        assert_eq!(recorded[1].target, "/gmail/v1/users/me/messages/batchModify");
+        let b1: serde_json::Value = serde_json::from_str(&recorded[1].body).unwrap();
+        assert_eq!(b1["ids"], serde_json::json!(["m1", "m2"]));
+        assert_eq!(b1["removeLabelIds"], serde_json::json!(["TRASH"]));
     }
 }

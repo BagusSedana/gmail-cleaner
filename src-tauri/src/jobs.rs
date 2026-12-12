@@ -1,5 +1,5 @@
 use crate::error::AppError;
-use crate::gmail::{map_limit, EmailMeta, GmailApi};
+use crate::gmail::{map_limit, EmailMeta, GmailApi, BATCH_SIZE};
 use crate::logs::{list_logs, read_trash_log, write_trash_log, LogSummary};
 use crate::query::{build_query, Filters};
 use crate::store::SecretStore;
@@ -64,6 +64,7 @@ pub struct CleanerService {
     gmail_factory: Arc<dyn GmailFactory>,
     log_dir: PathBuf,
     concurrency: usize,
+    batch_size: usize,
     progress_sink: ProgressSink,
     login_state: Arc<Mutex<LoginState>>,
     job: Arc<Mutex<Option<JobSnapshot>>>,
@@ -79,11 +80,23 @@ impl CleanerService {
         concurrency: usize,
         progress_sink: ProgressSink,
     ) -> Self {
+        Self::with_batch_size(store, gmail_factory, log_dir, concurrency, BATCH_SIZE, progress_sink)
+    }
+
+    pub fn with_batch_size(
+        store: Arc<dyn SecretStore>,
+        gmail_factory: Arc<dyn GmailFactory>,
+        log_dir: PathBuf,
+        concurrency: usize,
+        batch_size: usize,
+        progress_sink: ProgressSink,
+    ) -> Self {
         Self {
             store,
             gmail_factory,
             log_dir,
             concurrency: concurrency.max(1),
+            batch_size: batch_size.clamp(1, BATCH_SIZE),
             progress_sink,
             login_state: Arc::new(Mutex::new(LoginState::default())),
             job: Arc::new(Mutex::new(None)),
@@ -186,50 +199,50 @@ impl CleanerService {
 
         let job_arc = self.job.clone();
         let sink = self.progress_sink.clone();
-        let concurrency = self.concurrency;
+        let batch_size = self.batch_size;
         let is_trash = job_type == "trash";
 
         tokio::spawn(async move {
-            let job_for_tick = job_arc.clone();
-            let sink_for_tick = sink.clone();
-            let result = map_limit(ids, concurrency, move |msg_id| {
-                let g = gmail.clone();
-                let job_for_tick = job_for_tick.clone();
-                let sink_for_tick = sink_for_tick.clone();
-                async move {
-                    if is_trash {
-                        g.trash(&msg_id).await?;
-                    } else {
-                        g.untrash(&msg_id).await?;
-                    }
-                    let snap = {
-                        let mut guard = job_for_tick.lock().unwrap();
-                        if let Some(j) = guard.as_mut() {
-                            j.done += 1;
-                            Some(j.clone())
-                        } else {
-                            None
+            let mut failed: Option<String> = None;
+            for chunk in ids.chunks(batch_size) {
+                let res = if is_trash {
+                    gmail.trash_batch(chunk).await
+                } else {
+                    gmail.untrash_batch(chunk).await
+                };
+                match res {
+                    Ok(()) => {
+                        let snap = {
+                            let mut guard = job_arc.lock().unwrap();
+                            if let Some(j) = guard.as_mut() {
+                                j.done += chunk.len();
+                                Some(j.clone())
+                            } else {
+                                None
+                            }
+                        };
+                        if let Some(s) = snap {
+                            sink(&s);
                         }
-                    };
-                    if let Some(s) = snap {
-                        sink_for_tick(&s);
                     }
-                    Ok(())
+                    Err(err) => {
+                        failed = Some(err.error);
+                        break;
+                    }
                 }
-            })
-            .await;
+            }
 
             let final_snap = {
                 let mut guard = job_arc.lock().unwrap();
                 if let Some(j) = guard.as_mut() {
-                    match result {
-                        Ok(_) => {
+                    match failed {
+                        None => {
                             j.status = "done".to_owned();
                             j.error = None;
                         }
-                        Err(err) => {
+                        Some(msg) => {
                             j.status = "error".to_owned();
-                            j.error = Some(err.error);
+                            j.error = Some(msg);
                         }
                     }
                     Some(j.clone())
@@ -324,6 +337,8 @@ mod tests {
         ids: Vec<String>,
         trashed: Mutex<Vec<String>>,
         untrashed: Mutex<Vec<String>>,
+        trash_batch_sizes: Mutex<Vec<usize>>,
+        untrash_batch_sizes: Mutex<Vec<usize>>,
         fail_on_trash: Option<String>,
         gate: Option<Arc<Notify>>,
         list_started: Option<Arc<Notify>>,
@@ -336,6 +351,8 @@ mod tests {
                 ids: ids.into_iter().map(ToOwned::to_owned).collect(),
                 trashed: Mutex::new(Vec::new()),
                 untrashed: Mutex::new(Vec::new()),
+                trash_batch_sizes: Mutex::new(Vec::new()),
+                untrash_batch_sizes: Mutex::new(Vec::new()),
                 fail_on_trash: None,
                 gate: None,
                 list_started: None,
@@ -378,6 +395,22 @@ mod tests {
 
         async fn untrash(&self, id: &str) -> Result<(), AppError> {
             self.untrashed.lock().unwrap().push(id.to_owned());
+            Ok(())
+        }
+
+        async fn trash_batch(&self, ids: &[String]) -> Result<(), AppError> {
+            self.trash_batch_sizes.lock().unwrap().push(ids.len());
+            for id in ids {
+                self.trash(id).await?;
+            }
+            Ok(())
+        }
+
+        async fn untrash_batch(&self, ids: &[String]) -> Result<(), AppError> {
+            self.untrash_batch_sizes.lock().unwrap().push(ids.len());
+            for id in ids {
+                self.untrash(id).await?;
+            }
             Ok(())
         }
     }
@@ -557,11 +590,12 @@ mod tests {
         let (svc, dir, _) = setup(gmail);
 
         let dir_path = dir.path().to_path_buf();
-        let svc = CleanerService::new(
+        let svc = CleanerService::with_batch_size(
             svc.store.clone(),
             svc.gmail_factory.clone(),
             dir_path,
-            1, // sequential so "a" completes before "b" fails deterministically
+            1,
+            1, // 1 ID per batch so batch 1 ("a") succeeds before batch 2 ("b") fails deterministically
             Arc::new(|_| {}),
         );
 
@@ -633,5 +667,36 @@ mod tests {
         let done = wait_job(&svc).await;
         assert_eq!(done.status, "done");
         assert_eq!(svc.list_logs().unwrap().logs.len(), 1);
+    }
+
+    #[tokio::test]
+    async fn trash_and_restore_use_batches_of_up_to_1000_ids() {
+        let many: Vec<String> = (0..2500).map(|i| format!("m{i}")).collect();
+        let mut fg = FakeGmail::new(vec![]);
+        fg.ids = many;
+        let gmail = Arc::new(fg);
+        let (svc, _dir, _) = setup(gmail.clone());
+
+        let resp = svc
+            .start_trash(
+                Filters {
+                    older_than: Some("5y".into()),
+                    ..Default::default()
+                },
+                None,
+                "2500".into(),
+            )
+            .await
+            .unwrap();
+        let done = wait_job(&svc).await;
+        assert_eq!(done.status, "done");
+        assert_eq!(done.done, 2500);
+        assert_eq!(*gmail.trash_batch_sizes.lock().unwrap(), vec![1000, 1000, 500]);
+
+        svc.start_restore(resp.job.log_file).await.unwrap();
+        let restored = wait_job(&svc).await;
+        assert_eq!(restored.status, "done");
+        assert_eq!(restored.done, 2500);
+        assert_eq!(*gmail.untrash_batch_sizes.lock().unwrap(), vec![1000, 1000, 500]);
     }
 }
