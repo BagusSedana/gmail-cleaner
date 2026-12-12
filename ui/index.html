@@ -1,254 +1,500 @@
 <!doctype html>
-<html lang="id">
+<html lang="id" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="token" content="__TOKEN__">
 <title>gmail-cleaner</title>
 <style>
-  /* Dashboard lembut: kartu putih membulat, pill hitam, aksen oranye & biru */
+  /* Finexy Bento Dashboard: kapsul putih menyatu, aksen oranye-koral & charcoal, track garis diagonal */
   :root {
-    --page: #eef0f4;
+    --canvas: #f2f3f6;
     --card: #ffffff;
+    --subtle: #f6f7f9;
+    --subtle-2: #edeff3;
     --fg: #15171c;
-    --muted: #5f6672;
-    --line: #e4e7ec;
-    --soft: #f5f6f8;
-    --black: #15171c;
-    --orange: #f97316;
-    --blue: #3b82f6;
-    --violet: #7c3aed;
-    --peach: #fdf0e8;
-    --sky: #eaf2fe;
-    --mint: #e8f7ef;
-    --lilac: #f1ecfd;
-    --danger: #dc2626;
-    --danger-hover: #b91c1c;
-    --ok: #047857;
-    --r-xl: 28px;
-    --r-lg: 18px;
-    --font: Inter, "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+    --muted: #666d7a;
+    --faint: #959ca9;
+    --line: #eaecf0;
+    --line-strong: #d8dce4;
+    --brand: #f25f2c;
+    --brand-2: #ff7d4d;
+    --brand-deep: #dc4716;
+    --brand-soft: #fff1eb;
+    --charcoal: #18191e;
+    --charcoal-2: #282a33;
+    --pill-bg: #18191e;
+    --pill-fg: #ffffff;
+    --pos-bg: #e7f7ee;
+    --pos-fg: #15803d;
+    --warn-bg: #fff3e6;
+    --warn-fg: #c2410c;
+    --err-bg: #fdecec;
+    --err-fg: #991b1b;
+    --danger: #e03e2d;
+    --danger-hover: #c53021;
+    --hatch: rgba(21, 23, 28, .065);
+    --shadow: 0 2px 10px rgba(15, 23, 42, .035), 0 1px 2px rgba(15, 23, 42, .02);
+    --shadow-pill: 0 2px 8px rgba(15, 23, 42, .04);
+    --r-card: 24px;
+    --r-sub: 16px;
+    --r-in: 12px;
+    --font: "Plus Jakarta Sans", Inter, "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
     --ease: cubic-bezier(.2, .7, .2, 1);
   }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: var(--page); color: var(--fg); font: 15px/1.55 var(--font); -webkit-font-smoothing: antialiased; }
-  a { color: var(--blue); text-underline-offset: 3px; }
-  button, input, select { font: inherit; color: inherit; }
-  :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
-  .num { font-variant-numeric: tabular-nums; }
-  .icon { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
-  /* Rangka */
-  .app { display: grid; grid-template-columns: 76px 1fr; min-height: 100vh; }
-  .rail { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 24px 0; }
-  .rail a, .rail button { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--card); color: var(--fg); cursor: pointer; transition: background .2s var(--ease), color .2s var(--ease); }
-  .rail a:hover, .rail button:hover { background: #dfe3ea; }
-  .rail a.active { background: var(--black); color: #fff; }
-  .rail .spacer { flex: 1; }
-  .content { padding: 24px 28px 64px 4px; min-width: 0; }
-  @media (max-width: 860px) { .app { grid-template-columns: 1fr; } .rail { display: none; } .content { padding: 20px 16px 56px; } }
-
-  /* Header */
-  .top { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
-  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 20px; letter-spacing: -.4px; }
-  .brand .mark { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--black); color: #fff; }
-  .seg { display: flex; gap: 6px; flex-wrap: wrap; }
-  .pill { min-height: 40px; padding: 8px 18px; border-radius: 999px; border: 1px solid #d5d9e0; background: var(--card); cursor: pointer; font-size: 14px; font-weight: 500; transition: background .2s var(--ease), color .2s var(--ease), border-color .2s var(--ease); }
-  .pill:hover { border-color: #b9bfc9; }
-  .pill[aria-pressed="true"] { background: var(--black); border-color: var(--black); color: #fff; }
-  .account { display: flex; align-items: center; gap: 8px; }
-  .status { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 8px 16px; border-radius: 999px; background: var(--card); font-size: 14px; color: var(--muted); }
-  .status::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #a3aab5; }
-  .status.ok::before { background: #22c55e; }
-  .status.warn::before { background: var(--orange); }
-
-  .title { margin: 28px 0 22px; }
-  .title p { margin: 0 0 2px; color: var(--muted); font-size: 16px; }
-  .title h1 { margin: 0; font-size: clamp(32px, 5vw, 48px); font-weight: 400; letter-spacing: -1.4px; line-height: 1.1; }
-
-  /* Grid kartu */
-  .grid { display: grid; grid-template-columns: 300px minmax(0, 1fr) 340px; gap: 18px; align-items: start; }
-  .col { display: grid; gap: 18px; min-width: 0; }
-  .duo { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
-  @media (max-width: 1180px) { .grid { grid-template-columns: 1fr; } }
-  @media (max-width: 700px) { .duo { grid-template-columns: 1fr; } }
-  .card { background: var(--card); border-radius: var(--r-xl); padding: 24px; min-width: 0; }
-  .card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
-  .card h2 { margin: 0; font-size: 18px; font-weight: 600; letter-spacing: -.2px; }
-  .circle-btn { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; border: 1px solid #d5d9e0; background: var(--card); color: var(--fg); cursor: pointer; text-decoration: none; }
-  .circle-btn:hover { border-color: #b9bfc9; }
-  .lead { margin: -6px 0 16px; color: var(--muted); font-size: 14px; }
-
-  /* Form */
-  .field { margin-bottom: 14px; }
-  .field > label, .field > .label { display: block; font-weight: 500; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
-  .hint { color: var(--muted); font-size: 12.5px; margin-top: 5px; }
-  input[type=text], input[type=number], input[type=date], select {
-    width: 100%; min-height: 44px; padding: 10px 14px; border-radius: 14px; border: 1px solid #d5d9e0; background: var(--card);
-    transition: border-color .2s var(--ease), box-shadow .2s var(--ease);
+  html[data-theme="dark"] {
+    --canvas: #0e1015;
+    --card: #161920;
+    --subtle: #1e222c;
+    --subtle-2: #262b38;
+    --fg: #f3f4f7;
+    --muted: #9ca3b0;
+    --faint: #6d7483;
+    --line: #252a36;
+    --line-strong: #343b4b;
+    --brand-soft: rgba(242, 95, 44, .16);
+    --pill-bg: #f3f4f7;
+    --pill-fg: #14161c;
+    --pos-bg: rgba(34, 197, 94, .16);
+    --pos-fg: #4ade80;
+    --warn-bg: rgba(249, 115, 22, .16);
+    --warn-fg: #fb923c;
+    --err-bg: rgba(239, 68, 68, .16);
+    --err-fg: #fca5a5;
+    --hatch: rgba(255, 255, 255, .07);
+    --shadow: 0 4px 16px rgba(0, 0, 0, .28);
+    --shadow-pill: 0 2px 10px rgba(0, 0, 0, .24);
   }
-  input:hover, select:hover { border-color: #b9bfc9; }
-  input:focus-visible, select:focus-visible { outline: none; border-color: var(--blue); box-shadow: 0 0 0 3px rgba(59,130,246,.18); }
-  input::placeholder { color: #98a0ac; }
-  .row { display: flex; gap: 8px; }
-  .row > :first-child { flex: 0 0 84px; }
-  .row > :last-child { flex: 1; }
-  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+
+  * { box-sizing: border-box; }
+  ::selection { background: rgba(242, 95, 44, .2); color: var(--fg); }
+  ::-webkit-scrollbar { width: 7px; height: 7px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 999px; }
+
+  body {
+    margin: 0;
+    background: var(--canvas);
+    color: var(--fg);
+    font: 14px/1.5 var(--font);
+    -webkit-font-smoothing: antialiased;
+    transition: background .2s var(--ease), color .2s var(--ease);
+  }
+  a { color: var(--brand); text-underline-offset: 3px; }
+  button, input, select { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+  .num { font-variant-numeric: tabular-nums; }
+  .sr-svg { position: absolute; width: 0; height: 0; overflow: hidden; }
+  .icon { width: 17px; height: 17px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.85; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* Shell Finexy: topbar melayang + sidebar kapsul kiri + area Bento */
+  .shell { max-width: 1560px; margin: 0 auto; padding: 8px 18px 10px; display: flex; flex-direction: column; gap: 8px; min-height: 100vh; }
+
+  /* Topbar */
+  .topbar { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+  .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; letter-spacing: -.03em; min-width: 168px; }
+  .brand-mark {
+    display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%;
+    background: linear-gradient(135deg, var(--brand-2), var(--brand-deep));
+    color: #fff; box-shadow: 0 4px 10px rgba(242, 95, 44, .28);
+  }
+  .nav-track {
+    display: inline-flex; align-items: center; gap: 3px; padding: 5px; border-radius: 999px;
+    background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow-pill); flex-wrap: wrap;
+  }
+  .pill {
+    min-height: 34px; padding: 6px 16px; border-radius: 999px; border: 0; background: transparent;
+    color: var(--muted); cursor: pointer; font-size: 13.5px; font-weight: 500;
+    transition: background .18s var(--ease), color .18s var(--ease);
+  }
+  .pill:hover { color: var(--fg); background: var(--subtle); }
+  .pill[aria-pressed="true"] { background: var(--pill-bg); color: var(--pill-fg); font-weight: 600; }
+
+  .top-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .icon-capsule {
+    display: inline-flex; align-items: center; gap: 2px; padding: 4px; border-radius: 999px;
+    background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow-pill);
+  }
+  .icon-btn {
+    display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%;
+    border: 0; background: transparent; color: var(--muted); cursor: pointer; text-decoration: none;
+    transition: background .18s var(--ease), color .18s var(--ease);
+  }
+  .icon-btn:hover { background: var(--subtle); color: var(--fg); }
+  .icon-btn[aria-pressed="true"], .icon-btn.active { background: var(--pill-bg); color: var(--pill-fg); }
+
+  .account-pill {
+    display: inline-flex; align-items: center; gap: 10px; padding: 5px 8px 5px 6px; border-radius: 999px;
+    background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow-pill);
+  }
+  .avatar {
+    display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%;
+    background: var(--subtle); color: var(--muted); flex: none; position: relative;
+  }
+  .avatar::after {
+    content: ""; position: absolute; right: 0; bottom: 0; width: 9px; height: 9px;
+    border-radius: 50%; background: var(--faint); border: 2px solid var(--card);
+  }
+  .account-pill.ok .avatar { background: var(--pos-bg); color: var(--pos-fg); }
+  .account-pill.ok .avatar::after { background: #22c55e; }
+  .account-pill.warn .avatar { background: var(--warn-bg); color: var(--warn-fg); }
+  .account-pill.warn .avatar::after { background: var(--brand); }
+  .acct-meta { display: flex; flex-direction: column; line-height: 1.22; padding-right: 4px; }
+  .status { font-size: 13px; font-weight: 600; color: var(--fg); }
+  .status-sub { font-size: 11.5px; color: var(--muted); }
+  .acct-actions { display: inline-flex; align-items: center; gap: 6px; }
+
+  /* Body workspace: sidebar rail kiri + main Bento kanan */
+  .workspace { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 16px; flex: 1; align-items: start; }
+  .rail {
+    position: sticky; top: 14px; display: flex; flex-direction: column; align-items: center;
+    justify-content: space-between; gap: 12px; min-height: calc(100vh - 96px);
+  }
+  .rail-stack { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  .rail-capsule {
+    display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px;
+    border-radius: 999px; background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow-pill);
+  }
+  .rail-capsule a, .rail-capsule button {
+    display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%;
+    border: 0; background: transparent; color: var(--muted); cursor: pointer; text-decoration: none;
+    transition: background .18s var(--ease), color .18s var(--ease);
+  }
+  .rail-capsule a:hover, .rail-capsule button:hover { background: var(--subtle); color: var(--fg); }
+  .rail-capsule a.active, .rail-capsule button[aria-pressed="true"] { background: var(--pill-bg); color: var(--pill-fg); }
+
+  .main { display: flex; flex-direction: column; gap: 9px; min-width: 0; }
+
+  /* Greeting Finexy */
+  .hero { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 0 2px; }
+  .hero h1 { margin: 0; font-size: clamp(20px, 1.9vw, 24px); font-weight: 600; letter-spacing: -.03em; line-height: 1.15; }
+  .hero p { margin: 1px 0 0; color: var(--muted); font-size: 12.5px; }
+  .safe-pill {
+    display: inline-flex; align-items: center; gap: 7px; padding: 4px 11px; border-radius: 999px;
+    background: var(--pos-bg); color: var(--pos-fg); font-size: 11.5px; font-weight: 600;
+  }
+
+  /* Bento Grids */
+  .bento-top { display: grid; grid-template-columns: minmax(340px, 1.15fr) minmax(285px, .95fr) minmax(295px, 1fr); gap: 10px; align-items: stretch; }
+  .bento-bottom { display: grid; grid-template-columns: minmax(340px, 395px) minmax(0, 1fr); gap: 10px; align-items: stretch; }
+  .bottom-left { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+
+  @media (max-width: 1180px) {
+    .bento-top { grid-template-columns: 1fr 1fr; }
+    .bento-top > :first-child { grid-column: 1 / -1; }
+    .bento-bottom { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 780px) {
+    .shell { padding: 12px 12px 28px; }
+    .workspace { grid-template-columns: 1fr; }
+    .rail { display: none; }
+    .bento-top { grid-template-columns: 1fr; }
+  }
+
+  /* Kartu Bento */
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 22px;
+    padding: 12px 15px; box-shadow: var(--shadow); min-width: 0; display: flex; flex-direction: column;
+  }
+  .card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 7px; }
+  .card-title { margin: 0; font-size: 14.5px; font-weight: 600; letter-spacing: -.02em; }
+  .card-sub { margin: 1px 0 0; color: var(--muted); font-size: 11.5px; }
+  .badge-pill {
+    display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px;
+    background: var(--subtle); border: 1px solid var(--line); color: var(--muted); font-size: 12px; font-weight: 500; white-space: nowrap;
+  }
+  .badge-pos {
+    display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px;
+    background: var(--pos-bg); color: var(--pos-fg); font-size: 11.5px; font-weight: 600;
+  }
+
+  /* Form Filter (Kiri Atas — gaya kartu Total Balance + Wallets) */
+  .filter-grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 6px 8px; }
+  @media (max-width: 520px) { .filter-grid { grid-template-columns: 1fr; } }
+  .field { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .field-full { grid-column: 1 / -1; }
+  .field-inline { flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .field > label, .field > .label { font-size: 11px; font-weight: 500; color: var(--muted); }
+  .hint { color: var(--muted); font-size: 10.5px; line-height: 1.2; }
+  input[type=text], input[type=number], input[type=date], input[type=search], select {
+    width: 100%; min-height: 31px; padding: 4px 9px; border-radius: 9px;
+    border: 1px solid var(--line-strong); background: var(--card); font-size: 12.5px;
+    transition: border-color .18s var(--ease), box-shadow .18s var(--ease);
+  }
+  input:hover, select:hover { border-color: var(--faint); }
+  input:focus-visible, select:focus-visible { outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px rgba(242, 95, 44, .15); }
+  input::placeholder { color: var(--faint); }
+  .age-row { display: grid; grid-template-columns: 62px 1fr; gap: 5px; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 5px; }
   .chip { position: relative; }
   .chip input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
-  .chip span { display: inline-flex; align-items: center; min-height: 38px; padding: 7px 15px; border-radius: 999px; border: 1px solid #d5d9e0; font-size: 14px; cursor: pointer; transition: background .2s var(--ease), color .2s var(--ease); }
-  .chip input:checked + span { background: var(--black); border-color: var(--black); color: #fff; }
-  .chip input:focus-visible + span { outline: 2px solid var(--blue); outline-offset: 2px; }
+  .chip span {
+    display: inline-flex; align-items: center; min-height: 28px; padding: 3px 11px; border-radius: 999px;
+    border: 1px solid var(--line-strong); background: var(--subtle); font-size: 12px; font-weight: 500; cursor: pointer;
+    transition: background .18s var(--ease), color .18s var(--ease), border-color .18s var(--ease);
+  }
+  .chip input:checked + span { background: var(--pill-bg); border-color: var(--pill-bg); color: var(--pill-fg); }
+  .chip input:focus-visible + span { outline: 2px solid var(--brand); outline-offset: 2px; }
 
-  /* Resep pastel */
-  .recipes { display: grid; gap: 10px; margin-top: 18px; }
-  .recipe { position: relative; display: block; width: 100%; text-align: left; padding: 16px; border: 0; border-radius: var(--r-lg); cursor: pointer; transition: transform .2s var(--ease), box-shadow .2s var(--ease); }
-  .recipe:hover { transform: translateY(-1px); }
-  .recipe.active { box-shadow: inset 0 0 0 2px var(--black); }
-  .recipe .r-icon { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: rgba(255,255,255,.75); margin-bottom: 10px; }
-  .recipe strong { display: block; font-size: 15px; font-weight: 600; margin-bottom: 2px; }
-  .recipe small { display: block; color: var(--muted); font-size: 13px; }
-  .recipe .go { position: absolute; top: 14px; right: 14px; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid rgba(21,23,28,.25); }
-  .recipe .go .icon { width: 14px; height: 14px; }
-  .recipe.peach { background: var(--peach); } .recipe.peach .r-icon { color: var(--orange); }
-  .recipe.sky { background: var(--sky); } .recipe.sky .r-icon { color: var(--blue); }
-  .recipe.lilac { background: var(--lilac); } .recipe.lilac .r-icon { color: var(--violet); }
+  /* Tombol (gaya Transfer hitam + Request putih-abu Finexy) */
+  .cta-pair { display: grid; grid-template-columns: 1fr auto; gap: 7px; margin-top: 7px; }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 33px;
+    padding: 5px 13px; border-radius: 999px; border: 1px solid transparent; cursor: pointer;
+    font-weight: 600; font-size: 12.5px; white-space: nowrap;
+    transition: background .18s var(--ease), border-color .18s var(--ease), opacity .18s;
+  }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .btn.dark { background: var(--pill-bg); color: var(--pill-fg); }
+  .btn.dark:hover:not(:disabled) { opacity: .9; }
+  .btn.soft { background: var(--subtle); border-color: var(--line); color: var(--fg); }
+  .btn.soft:hover:not(:disabled) { background: var(--subtle-2); }
+  .btn.ghost { background: var(--card); border-color: var(--line-strong); color: var(--fg); }
+  .btn.ghost:hover:not(:disabled) { background: var(--subtle); }
+  .btn.danger { background: var(--brand); color: #fff; }
+  .btn.danger:hover:not(:disabled) { background: var(--brand-deep); }
+  .btn.small { min-height: 32px; padding: 5px 12px; font-size: 12.5px; }
 
-  .safe { display: flex; gap: 10px; align-items: center; margin: 4px 0 16px; padding: 12px 14px; border-radius: 14px; background: var(--mint); font-size: 13.5px; }
-  .safe .icon { color: var(--ok); }
+  /* Wallets-style Resep Cepat tray */
+  .wallets-tray {
+    margin-top: 7px; padding: 7px 8px; border-radius: 13px; background: var(--subtle);
+    border: 1px solid var(--line);
+  }
+  .wallets-head { display: flex; align-items: center; justify-content: space-between; font-size: 11px; margin-bottom: 5px; }
+  .wallets-head strong { font-weight: 600; }
+  .wallets-head span { color: var(--muted); }
+  .recipes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  @media (max-width: 520px) { .recipes { grid-template-columns: 1fr; } }
+  .recipe {
+    display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%;
+    text-align: left; padding: 6px 8px; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--card); cursor: pointer; transition: transform .18s var(--ease), border-color .18s var(--ease), box-shadow .18s var(--ease);
+  }
+  .recipe:hover { transform: translateY(-1px); border-color: var(--line-strong); }
+  .recipe.active { border-color: var(--brand); box-shadow: 0 0 0 2px rgba(242, 95, 44, .18); }
+  .recipe-top { display: flex; align-items: center; gap: 6px; width: 100%; }
+  .r-dot { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; flex: none; }
+  .r-dot .icon { width: 11.5px; height: 11.5px; }
+  .recipe.peach .r-dot { background: #fff0e8; color: #f25f2c; }
+  .recipe.sky .r-dot { background: #eaf2fe; color: #2563eb; }
+  .recipe.lilac .r-dot { background: #f2ebfe; color: #7c3aed; }
+  .recipe strong { font-size: 12px; font-weight: 650; line-height: 1.2; }
+  .recipe small { font-size: 10.5px; color: var(--muted); line-height: 1.2; }
+  .r-status { font-size: 10px; font-weight: 600; color: var(--pos-fg); }
 
-  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 10px 20px; border-radius: 999px; border: 1px solid transparent; cursor: pointer; font-weight: 600; font-size: 15px; transition: background .2s var(--ease), opacity .2s; }
-  .btn:disabled { opacity: .4; cursor: not-allowed; }
-  .btn.dark { width: 100%; background: var(--black); color: #fff; }
-  .btn.dark:hover:not(:disabled) { background: #2b2f38; }
-  .btn.danger { background: var(--danger); color: #fff; }
-  .btn.danger:hover:not(:disabled) { background: var(--danger-hover); }
-  .btn.ghost { background: var(--card); border-color: #d5d9e0; }
-  .btn.ghost:hover:not(:disabled) { border-color: #b9bfc9; }
-  .btn.small { min-height: 36px; padding: 6px 14px; font-size: 13.5px; }
+  /* Tengah Atas: 2x2 Metric Quad Finexy */
+  .quad-card { padding: 11px; }
+  .quad-grid { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 9px; flex: 1; }
+  .metric {
+    border-radius: 16px; padding: 12px 14px; background: var(--subtle); border: 1px solid var(--line);
+    display: flex; flex-direction: column; justify-content: space-between; gap: 8px; min-width: 0;
+  }
+  .metric-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .metric-label { font-size: 12.5px; font-weight: 500; color: var(--muted); }
+  .metric-icon {
+    display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
+    border: 1px solid var(--line-strong); background: var(--card); color: var(--fg); flex: none;
+  }
+  .metric-icon .icon { width: 14px; height: 14px; }
+  .metric-val { font-size: clamp(22px, 2vw, 28px); font-weight: 650; letter-spacing: -.03em; line-height: 1.05; margin: 0 0 4px; }
+  .metric-foot { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 11.5px; color: var(--muted); }
 
-  /* Ringkasan */
-  .big { font-size: clamp(40px, 5vw, 56px); font-weight: 400; letter-spacing: -2px; line-height: 1; margin: 6px 0 6px; }
-  .sub { color: var(--muted); font-size: 14px; margin: 0; }
-  .stat-row { display: flex; gap: 10px; margin-top: 18px; flex-wrap: wrap; }
-  .stat { flex: 1; min-width: 110px; padding: 12px 14px; border-radius: 16px; background: var(--soft); }
-  .stat b { display: block; font-size: 18px; font-weight: 600; }
-  .stat span { color: var(--muted); font-size: 12.5px; }
-  .donut-wrap { display: grid; place-items: center; padding: 6px 0 4px; }
-  .donut { width: 168px; height: 168px; border-radius: 50%; background: conic-gradient(#e9ecf1 0 100%); position: relative; }
-  .donut::after { content: ""; position: absolute; inset: 34px; border-radius: 50%; background: var(--card); }
-  .legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; margin: 16px 0 0; padding: 0; list-style: none; font-size: 13px; }
-  .legend li { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; }
-  .legend i { width: 10px; height: 10px; border-radius: 50%; flex: none; background: #e9ecf1; }
-  .legend span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 150px; }
+  .metric.hero-orange {
+    background: linear-gradient(145deg, #ff8153 0%, #f05321 100%);
+    border-color: transparent; color: #fff;
+    box-shadow: 0 8px 20px rgba(242, 95, 44, .24);
+  }
+  .metric.hero-orange .metric-label { color: rgba(255, 255, 255, .9); }
+  .metric.hero-orange .metric-icon { background: rgba(255, 255, 255, .18); border-color: rgba(255, 255, 255, .28); color: #fff; }
+  .metric.hero-orange .metric-foot { color: rgba(255, 255, 255, .88); }
+  .hero-badge {
+    display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px;
+    background: rgba(255, 255, 255, .2); color: #fff; font-size: 11.5px; font-weight: 600;
+  }
 
-  /* Tabel */
-  .table-wrap { max-height: 340px; overflow: auto; border-radius: 16px; border: 1px solid var(--line); }
-  table { width: 100%; border-collapse: collapse; font-size: 14px; }
-  th, td { text-align: left; padding: 11px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
-  th { position: sticky; top: 0; background: var(--soft); color: var(--muted); font-weight: 500; font-size: 12.5px; }
-  td.date { white-space: nowrap; color: var(--muted); }
-  td.from { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
-  tr:last-child td { border-bottom: 0; }
-  .note { color: var(--muted); font-size: 13.5px; margin: 12px 0 0; }
-  .note.flush { margin: 0; }
-  .empty { display: grid; place-items: center; gap: 10px; text-align: center; padding: 28px 12px; color: var(--muted); }
-  .empty .icon { width: 28px; height: 28px; }
-  .empty .icon.ok { color: var(--ok); }
-  .spinner-lg { width: 24px; height: 24px; border-width: 2.5px; }
-  .sr-svg { position: absolute; width: 0; height: 0; }
+  /* Kanan Atas: Grafik Batang Kapsul Finexy (Hitam + Oranye Garis Diagonal) */
+  .chart-stage {
+    flex: 1; display: flex; flex-direction: column; justify-content: space-between;
+    background: var(--subtle); border: 1px solid var(--line); border-radius: 16px; padding: 11px 13px 10px;
+  }
+  .chart-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; font-size: 12px; }
+  .chart-top strong { font-weight: 600; }
+  .chart-key { display: inline-flex; align-items: center; gap: 10px; font-size: 11px; color: var(--muted); }
+  .chart-key span { display: inline-flex; align-items: center; gap: 5px; }
+  .key-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .key-dot.orange { background: var(--brand); }
+  .key-dot.dark { background: var(--charcoal); }
 
-  /* Konfirmasi */
-  .limit { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 18px; font-size: 14.5px; cursor: pointer; }
-  .limit input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--black); cursor: pointer; }
-  .limit input[type=number] { width: 92px; min-height: 38px; }
-  .lock-label { margin: 0 0 10px; }
-  .lock { position: relative; display: inline-block; max-width: 100%; }
-  .lock .ghost, .lock .typed, .lock input { font: 500 clamp(34px, 6vw, 54px)/1 var(--font); letter-spacing: .14em; font-variant-numeric: tabular-nums; padding: 16px 22px; margin: 0; }
-  .lock .ghost { display: block; color: #d3d8e0; white-space: pre; pointer-events: none; }
-  .lock .typed { position: absolute; inset: 0; white-space: pre; pointer-events: none; }
+  .chart-body { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 8px; align-items: stretch; height: 132px; }
+  .y-axis { display: flex; flex-direction: column; justify-content: space-between; font-size: 10px; color: var(--faint); height: 112px; text-align: right; }
+  .bars-plot {
+    position: relative; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 8px; align-items: end; height: 132px;
+    background-image: repeating-linear-gradient(to bottom, var(--line) 0 1px, transparent 1px 37px);
+  }
+  .bar-col { display: flex; flex-direction: column; align-items: center; gap: 4px; height: 132px; justify-content: flex-end; min-width: 0; }
+  .bar-stack { width: 100%; max-width: 26px; height: 112px; display: flex; flex-direction: column; justify-content: flex-end; gap: 3px; }
+  .bar-top {
+    width: 100%; border-radius: 9px;
+    background-color: var(--brand);
+    background-image: repeating-linear-gradient(-45deg, rgba(255, 255, 255, .22) 0 4px, transparent 4px 8px);
+    transition: height .35s var(--ease);
+  }
+  .bar-bot {
+    width: 100%; border-radius: 9px; background: var(--charcoal);
+    transition: height .35s var(--ease);
+  }
+  html[data-theme="dark"] .bar-bot { background: #dfe3ec; }
+  .bar-col.placeholder .bar-top { background-color: var(--subtle-2); background-image: none; }
+  .bar-col.placeholder .bar-bot { background: var(--line-strong); }
+  .bar-lbl {
+    font-size: 10.5px; color: var(--muted); max-width: 100%; overflow: hidden;
+    text-overflow: ellipsis; white-space: nowrap; text-align: center;
+  }
+  .chart-legend {
+    display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 10px 0 0; padding: 0;
+    list-style: none; font-size: 11.5px; color: var(--muted);
+  }
+  .chart-legend li { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; }
+  .chart-legend i { width: 8px; height: 8px; border-radius: 50%; background: var(--brand); flex: none; }
+  .chart-legend span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 150px; }
+
+  /* Bawah Kiri 1: Buang ke Trash (gaya Monthly Spending Limit Finexy) */
+  .limit-row {
+    display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 4px 9px;
+    border-radius: 9px; background: var(--subtle); border: 1px solid var(--line);
+    font-size: 11.5px; margin-bottom: 6px; cursor: pointer;
+  }
+  .limit-row input[type=checkbox] { width: 14px; height: 14px; accent-color: var(--brand); cursor: pointer; }
+  .limit-row input[type=number] { width: 64px; min-height: 24px; padding: 1px 6px; font-size: 11.5px; }
+
+  .confirm-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; }
+  @media (max-width: 460px) { .confirm-row { grid-template-columns: 1fr; } }
+  .lock-label { margin: 0 0 3px; font-size: 11.5px; color: var(--muted); }
+  .lock-label b { color: var(--fg); }
+  .lock { position: relative; display: inline-block; width: 100%; }
+  .lock .ghost, .lock .typed, .lock input {
+    font: 650 18.5px/1 var(--font); letter-spacing: .14em; font-variant-numeric: tabular-nums;
+    padding: 7px 11px; margin: 0;
+  }
+  .lock .ghost { display: block; color: var(--line-strong); white-space: pre; pointer-events: none; position: relative; z-index: 1; }
+  .lock .typed { position: absolute; inset: 0; white-space: pre; pointer-events: none; z-index: 1; }
   .lock .typed .ok { color: var(--fg); }
-  .lock .typed .bad { color: var(--danger); text-decoration: underline 3px; text-underline-offset: 6px; }
-  .lock input { position: absolute; inset: 0; width: 100%; background: var(--soft); border: 1.5px solid transparent; border-radius: 20px; color: transparent; caret-color: var(--danger); transition: border-color .2s var(--ease), background .2s var(--ease); }
-  .lock .ghost, .lock .typed { position: relative; z-index: 1; }
-  .lock .typed { position: absolute; }
-  .lock input:focus-visible { outline: none; border-color: var(--danger); background: #fff; }
-  .lock.match input { border-color: #22c55e; background: #fff; }
-  .trash-actions { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 18px; }
+  .lock .typed .bad { color: var(--danger); text-decoration: underline 2.5px; text-underline-offset: 4px; }
+  .lock input {
+    position: absolute; inset: 0; width: 100%; background: var(--subtle);
+    border: 1.5px solid var(--line-strong); border-radius: 12px; color: transparent; caret-color: var(--brand);
+    transition: border-color .18s var(--ease), background .18s var(--ease);
+  }
+  .lock input:focus-visible { outline: none; border-color: var(--brand); background: var(--card); }
+  .lock.match input { border-color: #22c55e; background: var(--card); }
+
+  /* Progress bar diagonal-hatched Finexy */
+  #jobBox { margin-top: 7px; }
   @keyframes spin { to { transform: rotate(360deg); } }
   @keyframes bar-flow { from { background-position: 0 0; } to { background-position: 24px 0; } }
   @keyframes bar-indeterminate { 0% { transform: translateX(-110%); } 100% { transform: translateX(350%); } }
-  .spinner { display: inline-block; width: 15px; height: 15px; border: 2px solid rgba(249,115,22,.22); border-top-color: var(--orange); border-radius: 50%; animation: spin .75s linear infinite; flex: none; }
-  .running-row { display: inline-flex; align-items: center; gap: 8px; color: var(--fg); font-weight: 500; }
-  .btn.loading:disabled { opacity: .82; cursor: wait; }
-  .btn.loading .icon { display: none; }
-  .btn.loading::before { content: ""; width: 16px; height: 16px; border: 2px solid rgba(255,255,255,.35); border-top-color: currentColor; border-radius: 50%; animation: spin .75s linear infinite; flex: none; }
-  .btn.ghost.loading::before { border-color: rgba(21,23,28,.2); border-top-color: currentColor; }
-  #jobBox { margin-top: 18px; }
-  .progress { position: relative; height: 10px; border-radius: 999px; background: var(--soft); overflow: hidden; }
-  .progress > div { height: 100%; width: 0; background: var(--orange); border-radius: 999px; transition: width .35s var(--ease); }
+
+  .progress {
+    position: relative; height: 10px; border-radius: 999px; overflow: hidden;
+    background-color: var(--subtle);
+    background-image: repeating-linear-gradient(-45deg, var(--hatch) 0 5px, transparent 5px 10px);
+    border: 1px solid var(--line);
+  }
+  .progress > div { height: 100%; width: 0; background: var(--brand); border-radius: 999px; transition: width .35s var(--ease); }
   .progress.running > div {
     background-image: linear-gradient(-45deg, rgba(255,255,255,.28) 25%, transparent 25%, transparent 50%, rgba(255,255,255,.28) 50%, rgba(255,255,255,.28) 75%, transparent 75%, transparent);
-    background-size: 24px 24px;
-    animation: bar-flow .8s linear infinite;
+    background-size: 24px 24px; animation: bar-flow .8s linear infinite;
   }
   .progress.indeterminate > div { width: 32% !important; transition: none; animation: bar-indeterminate 1.2s var(--ease) infinite; }
-  .done { display: inline-flex; align-items: center; gap: 8px; color: var(--ok); font-weight: 600; }
 
-  /* Riwayat */
-  .log { display: grid; grid-template-columns: 1fr auto; gap: 8px 16px; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--line); }
-  .log:first-child { padding-top: 0; }
-  .log:last-child { border-bottom: 0; padding-bottom: 0; }
-  .log-top { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; }
-  .log-top strong { font-weight: 500; }
-  .log-top span { color: var(--muted); white-space: nowrap; }
-  .log-bar { grid-column: 1; height: 10px; border-radius: 999px; background: var(--soft); overflow: hidden; }
-  .log-bar div { height: 100%; border-radius: 999px; background: var(--violet); }
-  .log .btn { grid-row: 1 / span 2; grid-column: 2; }
+  .progress-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; font-size: 11.5px; color: var(--muted); }
+  .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid rgba(242, 95, 44, .22); border-top-color: var(--brand); border-radius: 50%; animation: spin .75s linear infinite; flex: none; }
+  .spinner-lg { width: 24px; height: 24px; border-width: 2.5px; }
+  .running-row { display: inline-flex; align-items: center; gap: 7px; color: var(--fg); font-weight: 500; }
+  .done { display: inline-flex; align-items: center; gap: 6px; color: var(--pos-fg); font-weight: 600; }
 
-  /* Desktop: semua muat satu layar, tiap kolom scroll di dalam kartunya sendiri */
-  @media (min-width: 1180px) and (min-height: 680px) {
-    .app { height: 100vh; overflow: hidden; }
-    .content { height: 100vh; display: flex; flex-direction: column; padding-top: 18px; padding-bottom: 18px; }
-    .title { margin: 12px 0 14px; }
-    .title h1 { font-size: 38px; }
-    .grid { flex: 1; min-height: 0; grid-template-columns: 300px minmax(0, 1fr) 340px; align-items: stretch; }
-    .grid > * { min-height: 0; }
-    #filterCard { overflow-y: auto; scrollbar-width: thin; }
-    #previewBtn { position: sticky; bottom: 0; z-index: 2; box-shadow: 0 -14px 18px 6px var(--card); }
-    .col { display: flex; flex-direction: column; }
-    .duo { flex: none; }
-    .duo .card { padding: 20px; }
-    .big { font-size: 46px; }
-    .stat-row { flex-wrap: nowrap; margin-top: 14px; }
-    .stat { min-width: 0; padding: 10px 12px; }
-    .donut { width: 116px; height: 116px; }
-    .donut::after { inset: 24px; }
-    .legend { margin-top: 10px; }
-    #previewPanel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-    #previewResult { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-    #previewResult > .note, #previewPanel > .card-head { flex: none; }
-    .table-wrap { flex: 1; min-height: 180px; max-height: none; }
-    .col { overflow-y: auto; scrollbar-width: thin; border-radius: var(--r-xl); }
-    .side #trashPanel { flex: none; }
-    .side #riwayat { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
-    .lock .ghost, .lock .typed, .lock input { font-size: 40px; padding: 12px 16px; }
-    .limit { font-size: 13.5px; margin-bottom: 14px; }
+  .btn.loading:disabled { opacity: .84; cursor: wait; }
+  .btn.loading .icon { display: none; }
+  .btn.loading::before {
+    content: ""; width: 15px; height: 15px; border: 2px solid rgba(255,255,255,.35);
+    border-top-color: currentColor; border-radius: 50%; animation: spin .75s linear infinite; flex: none;
   }
+  .btn.ghost.loading::before, .btn.soft.loading::before { border-color: rgba(21,23,28,.2); border-top-color: currentColor; }
 
-  @media (min-width: 1180px) and (min-height: 680px) and (max-height: 820px) {
-    .title { margin: 8px 0 10px; }
-    .title p { display: none; }
-    .title h1 { font-size: 30px; }
-    .duo .card { padding: 16px 18px; }
-    .card-head { margin-bottom: 10px; }
-    .big { font-size: 38px; }
-    .donut { width: 96px; height: 96px; }
-    .donut::after { inset: 20px; }
+  /* Bawah Kiri 2: Riwayat (gaya My Cards Finexy — kartu hitam & oranye-koral!) */
+  .cards-deck { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 8px; max-height: 120px; overflow-y: auto; padding-right: 2px; }
+  .batch-card {
+    position: relative; border-radius: 15px; padding: 9px 11px; color: #fff;
+    display: flex; flex-direction: column; justify-content: space-between; gap: 5px; min-height: 88px;
   }
+  .batch-card.dark-card {
+    background: linear-gradient(145deg, #23252f 0%, #14151a 100%);
+  }
+  .batch-card.orange-card {
+    background: linear-gradient(145deg, #ff7e4f 0%, #eb501e 100%);
+  }
+  .batch-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .batch-chip {
+    display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border-radius: 999px;
+    background: rgba(255, 255, 255, .18); color: #fff; font-size: 10px; font-weight: 600;
+  }
+  .batch-chip::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: #4ade80; }
+  .batch-count { font-size: 15.5px; font-weight: 700; letter-spacing: -.02em; line-height: 1.1; }
+  .batch-date { font-size: 10.5px; color: rgba(255, 255, 255, .76); margin-top: 1px; }
+  .batch-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .batch-restore {
+    display: inline-flex; align-items: center; gap: 4px; min-height: 24px; padding: 2px 9px;
+    border-radius: 999px; border: 1px solid rgba(255, 255, 255, .28);
+    background: rgba(255, 255, 255, .14); color: #fff; font-size: 11px; font-weight: 600; cursor: pointer;
+    transition: background .18s var(--ease);
+  }
+  .batch-restore:hover:not(:disabled) { background: rgba(255, 255, 255, .26); }
+  .batch-restore .icon { width: 13px; height: 13px; }
 
-  .error { display: flex; gap: 10px; margin-top: 14px; padding: 12px 14px; border-radius: 14px; background: #fdecec; color: #991b1b; font-size: 14px; }
+  /* Bawah Kanan: Tabel Hasil Preview (gaya Recent Activities Finexy) */
+  .preview-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .search-box { position: relative; min-width: 220px; }
+  .search-box .icon {
+    position: absolute; left: 11px; top: 50%; transform: translateY(-50%);
+    width: 15px; height: 15px; color: var(--faint); pointer-events: none;
+  }
+  .search-box input { min-height: 35px; padding-left: 33px; border-radius: 999px; background: var(--subtle); border-color: var(--line); font-size: 12.5px; }
+  .search-box input:focus-visible { background: var(--card); border-color: var(--brand); }
+
+  .table-wrap { flex: 1; max-height: 225px; overflow: auto; border-radius: 14px; border: 1px solid var(--line); }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  th { position: sticky; top: 0; z-index: 1; background: var(--subtle); color: var(--muted); font-weight: 500; font-size: 12px; }
+  tbody tr { transition: background .15s var(--ease); }
+  tbody tr:hover { background: var(--subtle); }
+  tr:last-child td { border-bottom: 0; }
+
+  .sender-cell { display: flex; align-items: center; gap: 9px; max-width: 240px; }
+  .sender-badge {
+    display: grid; place-items: center; width: 27px; height: 27px; border-radius: 8px;
+    font-size: 11.5px; font-weight: 700; flex: none;
+  }
+  .sender-badge.c0 { background: #fff0e8; color: #ea580c; }
+  .sender-badge.c1 { background: #eaf2fe; color: #2563eb; }
+  .sender-badge.c2 { background: #f2ebfe; color: #7c3aed; }
+  .sender-badge.c3 { background: #e7f7ee; color: #15803d; }
+  .sender-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+  td.subj { max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg); }
+  td.date { white-space: nowrap; color: var(--muted); font-size: 12.5px; }
+  .row-status { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; color: var(--warn-fg); white-space: nowrap; }
+  .row-status::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--brand); }
+
+  .note { color: var(--muted); font-size: 12.5px; margin: 10px 0 0; }
+  .note.flush { margin: 0; }
+  .empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 9px; text-align: center; padding: 30px 14px; color: var(--muted); }
+  .empty .icon { width: 28px; height: 28px; }
+  .empty .icon.ok { color: var(--pos-fg); }
+  .error { display: flex; gap: 10px; margin-top: 10px; padding: 10px 13px; border-radius: 13px; background: var(--err-bg); color: var(--err-fg); font-size: 13px; }
   [hidden] { display: none !important; }
+
   @media (prefers-reduced-motion: reduce) {
     * { transition: none !important; animation: none !important; }
     .recipe:hover { transform: none; }
@@ -261,6 +507,7 @@
   <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></symbol>
   <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/></symbol>
   <symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 5h16l-6 8v5l-4 2v-7z"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M5 20V10M12 20V4M19 20v-7"/></symbol>
   <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></symbol>
   <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
   <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17h.01"/></symbol>
@@ -269,147 +516,320 @@
   <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
   <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></symbol>
   <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></symbol>
-  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M7 17 17 7M8 7h9v9"/></symbol>
   <symbol id="i-tag" viewBox="0 0 24 24"><path d="M20 12 12 20 4 12V4h8z"/><circle cx="8.5" cy="8.5" r="1.5"/></symbol>
   <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 1 1 12 0v5l2 2H4z"/><path d="M10 21h4"/></symbol>
   <symbol id="i-paperclip" viewBox="0 0 24 24"><path d="m21 11-8.5 8.5a5 5 0 0 1-7-7L14 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 7"/></symbol>
   <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+  <symbol id="i-card" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></symbol>
 </svg>
 
-<div class="app">
-  <nav class="rail" aria-label="Navigasi">
-    <a href="#ringkasan" class="active" aria-label="Ringkasan"><svg class="icon"><use href="#i-grid"/></svg></a>
-    <a href="#filterCard" aria-label="Pilih email"><svg class="icon"><use href="#i-filter"/></svg></a>
-    <a href="#previewPanel" aria-label="Hasil preview"><svg class="icon"><use href="#i-list"/></svg></a>
-    <a href="#trashPanel" aria-label="Buang ke Trash"><svg class="icon"><use href="#i-trash"/></svg></a>
-    <a href="#riwayat" aria-label="Riwayat"><svg class="icon"><use href="#i-clock"/></svg></a>
-    <span class="spacer"></span>
-    <button type="button" id="logoutRailBtn" hidden aria-label="Keluar & ganti credentials" title="Keluar & ganti credentials"><svg class="icon"><use href="#i-logout"/></svg></button>
-    <a href="https://github.com/BagusSedana/gmail-cleaner#-faq" target="_blank" rel="noopener" aria-label="Bantuan"><svg class="icon"><use href="#i-help"/></svg></a>
-  </nav>
+<div class="shell">
+  <!-- Header atas gaya Finexy -->
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark"><svg class="icon"><use href="#i-mail"/></svg></span>
+      <span>gmail-cleaner</span>
+    </div>
 
-  <div class="content">
-    <header class="top">
-      <div class="brand"><span class="mark"><svg class="icon"><use href="#i-mail"/></svg></span>gmail-cleaner</div>
-      <div class="seg" role="group" aria-label="Lebih lama dari">
-        <button class="pill" type="button" data-age="1y" aria-pressed="false">&gt; 1 tahun</button>
-        <button class="pill" type="button" data-age="3y" aria-pressed="false">&gt; 3 tahun</button>
-        <button class="pill" type="button" data-age="5y" aria-pressed="true">&gt; 5 tahun</button>
-        <button class="pill" type="button" data-age="10y" aria-pressed="false">&gt; 10 tahun</button>
+    <div class="nav-track" role="group" aria-label="Lebih lama dari">
+      <button class="pill" type="button" data-age="" aria-pressed="false">Semua umur</button>
+      <button class="pill" type="button" data-age="1y" aria-pressed="false">&gt; 1 tahun</button>
+      <button class="pill" type="button" data-age="3y" aria-pressed="false">&gt; 3 tahun</button>
+      <button class="pill" type="button" data-age="5y" aria-pressed="true">&gt; 5 tahun</button>
+      <button class="pill" type="button" data-age="10y" aria-pressed="false">&gt; 10 tahun</button>
+    </div>
+
+    <div class="top-right">
+      <div class="icon-capsule">
+        <button class="icon-btn" type="button" id="focusSearchBtn" aria-label="Cari di hasil preview" title="Cari di hasil preview"><svg class="icon"><use href="#i-search"/></svg></button>
+        <a class="icon-btn" href="https://github.com/BagusSedana/gmail-cleaner#-faq" target="_blank" rel="noopener" aria-label="Panduan & FAQ" title="Panduan & FAQ"><svg class="icon"><use href="#i-help"/></svg></a>
       </div>
-      <div class="account">
-        <span id="status" class="status">Mengecek…</span>
-        <button id="credsBtn" class="btn ghost small" hidden>Ganti credentials</button>
-        <button id="loginBtn" class="btn ghost small" hidden>Login Google</button>
+
+      <div class="account-pill" id="accountPill">
+        <span class="avatar"><svg class="icon"><use href="#i-mail"/></svg></span>
+        <div class="acct-meta">
+          <span id="status" class="status">Mengecek…</span>
+          <span id="statusSub" class="status-sub">OAuth lokal Google</span>
+        </div>
+        <div class="acct-actions">
+          <button id="credsBtn" class="btn soft small" type="button" hidden>Ganti JSON</button>
+          <button id="loginBtn" class="btn dark small" type="button" hidden>Login Google</button>
+        </div>
       </div>
-    </header>
+    </div>
+  </header>
 
-    <section class="title" id="ringkasan">
-      <p>Bersihin email lama tanpa takut salah hapus</p>
-      <h1>Inbox Cleaner</h1>
-    </section>
-
-    <div class="grid">
-      <!-- Kolom kiri: filter -->
-      <section class="card" id="filterCard">
-        <div class="card-head">
-          <h2>Pilih email</h2>
-          <button class="circle-btn" type="button" id="resetBtn" aria-label="Reset filter"><svg class="icon"><use href="#i-undo"/></svg></button>
+  <div class="workspace">
+    <!-- Sidebar kapsul kiri gaya Finexy -->
+    <nav class="rail" aria-label="Navigasi">
+      <div class="rail-stack">
+        <div class="rail-capsule" role="group" aria-label="Tema tampilan">
+          <button type="button" id="themeLightBtn" aria-pressed="true" aria-label="Mode terang" title="Mode terang"><svg class="icon"><use href="#i-sun"/></svg></button>
+          <button type="button" id="themeDarkBtn" aria-pressed="false" aria-label="Mode gelap" title="Mode gelap"><svg class="icon"><use href="#i-moon"/></svg></button>
         </div>
-        <form id="filters">
-          <div class="field">
-            <label for="age">Lebih lama dari</label>
-            <div class="row">
-              <input id="age" type="number" min="1" value="5" aria-describedby="ageHint">
-              <select id="ageUnit" aria-label="Satuan umur email">
-                <option value="y" selected>tahun</option>
-                <option value="m">bulan</option>
-                <option value="d">hari</option>
-              </select>
-            </div>
-            <div class="hint" id="ageHint">Kosongkan kalau nggak perlu.</div>
-          </div>
-          <div class="field">
-            <span class="label" id="catLabel">Tab Gmail</span>
-            <div class="chips" role="group" aria-labelledby="catLabel">
-              <label class="chip"><input type="checkbox" name="cat" value="promotions"><span>Promosi</span></label>
-              <label class="chip"><input type="checkbox" name="cat" value="social"><span>Sosial</span></label>
-              <label class="chip"><input type="checkbox" name="cat" value="updates"><span>Update</span></label>
-              <label class="chip"><input type="checkbox" name="cat" value="forums"><span>Forum</span></label>
-            </div>
-          </div>
-          <div class="field">
-            <label for="before">Sebelum tanggal</label>
-            <input id="before" type="date">
-          </div>
-          <div class="field">
-            <label for="from">Dari pengirim</label>
-            <input id="from" type="text" placeholder="toko.com, news@blog.com" aria-describedby="fromHint">
-            <div class="hint" id="fromHint">Pisah pakai koma.</div>
-          </div>
-          <div class="field">
-            <label for="query">Pencarian Gmail</label>
-            <input id="query" type="text" placeholder="is:unread larger:5M">
-          </div>
-          <div class="safe"><svg class="icon"><use href="#i-shield"/></svg>Email berbintang & Penting selalu dilewati.</div>
-          <button class="btn dark" id="previewBtn" type="submit"><svg class="icon"><use href="#i-search"/></svg><span>Lihat email yang kena</span></button>
-        </form>
-
-        <div class="recipes" aria-label="Resep cepat">
-          <button class="recipe peach" type="button" aria-pressed="false" data-recipe='{"older-than":"2y","category":"promotions"}'>
-            <span class="r-icon"><svg class="icon"><use href="#i-tag"/></svg></span>
-            <span class="go" aria-hidden="true"><svg class="icon"><use href="#i-arrow"/></svg></span>
-            <strong>Promo lama</strong>
-            <small>Email promosi lebih dari 2 tahun</small>
-          </button>
-          <button class="recipe sky" type="button" aria-pressed="false" data-recipe='{"older-than":"1y","category":"social"}'>
-            <span class="r-icon"><svg class="icon"><use href="#i-bell"/></svg></span>
-            <span class="go" aria-hidden="true"><svg class="icon"><use href="#i-arrow"/></svg></span>
-            <strong>Notifikasi sosmed</strong>
-            <small>Tab Sosial lebih dari 1 tahun</small>
-          </button>
-          <button class="recipe lilac" type="button" aria-pressed="false" data-recipe='{"older-than":"1y","query":"larger:10M"}'>
-            <span class="r-icon"><svg class="icon"><use href="#i-paperclip"/></svg></span>
-            <span class="go" aria-hidden="true"><svg class="icon"><use href="#i-arrow"/></svg></span>
-            <strong>Lampiran gede</strong>
-            <small>Email di atas 10 MB, lebih dari 1 tahun</small>
-          </button>
+        <div class="rail-capsule">
+          <a href="#ringkasan" class="active" aria-label="Ringkasan" title="Ringkasan"><svg class="icon"><use href="#i-grid"/></svg></a>
+          <a href="#filterCard" aria-label="Pilih email" title="Pilih email"><svg class="icon"><use href="#i-filter"/></svg></a>
+          <a href="#chartCard" aria-label="Pengirim terbanyak" title="Pengirim terbanyak"><svg class="icon"><use href="#i-chart"/></svg></a>
+          <a href="#previewPanel" aria-label="Hasil preview" title="Hasil preview"><svg class="icon"><use href="#i-list"/></svg></a>
+          <a href="#trashPanel" aria-label="Buang ke Trash" title="Buang ke Trash"><svg class="icon"><use href="#i-trash"/></svg></a>
+          <a href="#riwayat" aria-label="Riwayat" title="Riwayat"><svg class="icon"><use href="#i-clock"/></svg></a>
         </div>
+      </div>
+      <div class="rail-capsule">
+        <a href="https://github.com/BagusSedana/gmail-cleaner#-faq" target="_blank" rel="noopener" aria-label="Bantuan" title="Bantuan"><svg class="icon"><use href="#i-help"/></svg></a>
+        <button type="button" id="logoutRailBtn" hidden aria-label="Keluar dari Gmail" title="Keluar dari Gmail"><svg class="icon"><use href="#i-logout"/></svg></button>
+      </div>
+    </nav>
+
+    <!-- Area utama Bento -->
+    <main class="main">
+      <section class="hero" id="ringkasan">
+        <div>
+          <h1>Inbox Cleaner</h1>
+          <p>Pantau email lama yang menumpuk, cek preview pengirim, lalu buang ke Trash dengan aman.</p>
+        </div>
+        <div class="safe-pill"><svg class="icon"><use href="#i-shield"/></svg><span>Email berbintang &amp; Penting selalu dilindungi</span></div>
       </section>
 
-      <!-- Kolom tengah: ringkasan & preview -->
-      <div class="col">
-        <div class="duo">
-          <section class="card">
-            <div class="card-head"><h2>Email cocok</h2></div>
-            <p class="big num" id="count">0</p>
-            <p class="sub" id="countSub">Jalankan preview buat lihat jumlahnya.</p>
-            <div class="stat-row">
-              <div class="stat"><b class="num" id="statSample">0</b><span>contoh ditampilkan</span></div>
-              <div class="stat"><b class="num" id="statSenders">0</b><span>pengirim berbeda</span></div>
+      <!-- BARIS ATAS BENTO (3 kartu: Pilih Email + Wallets Resep | 2x2 Metric Quad | Grafik Batang Pengirim) -->
+      <div class="bento-top">
+        <!-- Kartu 1: Filter + Resep Cepat -->
+        <section class="card" id="filterCard">
+          <div class="card-head">
+            <h2 class="card-title">Pilih email</h2>
+            <span class="badge-pos">Preview aman</span>
+          </div>
+
+          <form id="filters">
+            <div class="filter-grid">
+              <div class="field">
+                <label for="age">Lebih lama dari</label>
+                <div class="age-row">
+                  <input id="age" type="number" min="1" value="5" aria-describedby="ageHint">
+                  <select id="ageUnit" aria-label="Satuan umur email">
+                    <option value="y" selected>tahun</option>
+                    <option value="m">bulan</option>
+                    <option value="d">hari</option>
+                  </select>
+                </div>
+              </div>
+              <div class="field">
+                <label for="before">Sebelum tanggal</label>
+                <input id="before" type="date">
+              </div>
+
+              <div class="hint field-full" id="ageHint">Kosongkan kalau nggak perlu.</div>
+
+              <div class="field field-full field-inline">
+                <span class="label" id="catLabel">Tab Gmail</span>
+                <div class="chips" role="group" aria-labelledby="catLabel">
+                  <label class="chip"><input type="checkbox" name="cat" value="promotions"><span>Promosi</span></label>
+                  <label class="chip"><input type="checkbox" name="cat" value="social"><span>Sosial</span></label>
+                  <label class="chip"><input type="checkbox" name="cat" value="updates"><span>Update</span></label>
+                  <label class="chip"><input type="checkbox" name="cat" value="forums"><span>Forum</span></label>
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="from">Dari pengirim</label>
+                <input id="from" type="text" placeholder="toko.com, promo@...">
+              </div>
+              <div class="field">
+                <label for="query">Pencarian Gmail</label>
+                <input id="query" type="text" placeholder="is:unread larger:5M">
+              </div>
             </div>
+
+            <div class="cta-pair">
+              <button class="btn dark" id="previewBtn" type="submit"><svg class="icon"><use href="#i-search"/></svg><span>Lihat email yang kena</span></button>
+              <button class="btn soft" id="resetBtn" type="button" aria-label="Reset filter"><svg class="icon"><use href="#i-undo"/></svg><span>Reset</span></button>
+            </div>
+          </form>
+
+          <div class="wallets-tray" aria-label="Resep cepat">
+            <div class="wallets-head">
+              <strong>Resep cepat</strong>
+              <span>3 preset sekali klik</span>
+            </div>
+            <div class="recipes">
+              <button class="recipe peach" type="button" aria-pressed="false" data-recipe='{"older-than":"2y","category":"promotions"}'>
+                <span class="recipe-top"><span class="r-dot"><svg class="icon"><use href="#i-tag"/></svg></span><strong>Promo lama</strong></span>
+                <small>&gt; 2 thn · Promosi</small>
+              </button>
+              <button class="recipe sky" type="button" aria-pressed="false" data-recipe='{"older-than":"1y","category":"social"}'>
+                <span class="recipe-top"><span class="r-dot"><svg class="icon"><use href="#i-bell"/></svg></span><strong>Sosmed</strong></span>
+                <small>&gt; 1 thn · Sosial</small>
+              </button>
+              <button class="recipe lilac" type="button" aria-pressed="false" data-recipe='{"older-than":"1y","query":"larger:10M"}'>
+                <span class="recipe-top"><span class="r-dot"><svg class="icon"><use href="#i-paperclip"/></svg></span><strong>Lampiran</strong></span>
+                <small>&gt; 1 thn · &gt; 10 MB</small>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Kartu 2: 2x2 Metric Quad Finexy -->
+        <section class="card quad-card" aria-label="Ringkasan angka">
+          <div class="quad-grid">
+            <div class="metric hero-orange">
+              <div class="metric-top">
+                <span class="metric-label">Email cocok</span>
+                <span class="metric-icon"><svg class="icon"><use href="#i-mail"/></svg></span>
+              </div>
+              <div>
+                <div class="metric-val num" id="count">0</div>
+                <div class="metric-foot"><span class="hero-badge" id="countSub">Jalankan preview dulu</span></div>
+              </div>
+            </div>
+
+            <div class="metric">
+              <div class="metric-top">
+                <span class="metric-label">Contoh tampil</span>
+                <span class="metric-icon"><svg class="icon"><use href="#i-list"/></svg></span>
+              </div>
+              <div>
+                <div class="metric-val num" id="statSample">0</div>
+                <div class="metric-foot"><span class="badge-pos">Maks 50</span><span>baris sampel</span></div>
+              </div>
+            </div>
+
+            <div class="metric">
+              <div class="metric-top">
+                <span class="metric-label">Pengirim berbeda</span>
+                <span class="metric-icon"><svg class="icon"><use href="#i-users"/></svg></span>
+              </div>
+              <div>
+                <div class="metric-val num" id="statSenders">0</div>
+                <div class="metric-foot"><span class="badge-pos">Unik</span><span>dari sampel</span></div>
+              </div>
+            </div>
+
+            <div class="metric">
+              <div class="metric-top">
+                <span class="metric-label">Total di Riwayat</span>
+                <span class="metric-icon"><svg class="icon"><use href="#i-clock"/></svg></span>
+              </div>
+              <div>
+                <div class="metric-val num" id="statHistory">0</div>
+                <div class="metric-foot"><span class="badge-pos" id="statHistorySub">Trash 30 hari</span></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Kartu 3: Grafik Batang Kapsul Pengirim Terbanyak (gaya Profit and Loss Finexy) -->
+        <section class="card" id="chartCard">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">Pengirim terbanyak</h2>
+              <p class="card-sub">Komposisi pengirim pada sampel preview</p>
+            </div>
+          </div>
+
+          <div class="chart-stage">
+            <div class="chart-top">
+              <strong>Distribusi pengirim</strong>
+              <span class="chart-key">
+                <span><i class="key-dot orange"></i>Volume</span>
+                <span><i class="key-dot dark"></i>Basis</span>
+              </span>
+            </div>
+
+            <div class="chart-body">
+              <div class="y-axis" id="chartAxis">
+                <span>100%</span>
+                <span>50%</span>
+                <span>0%</span>
+              </div>
+              <div class="bars-plot" id="senderBars" role="img" aria-label="Belum ada data"></div>
+            </div>
+
+            <div id="donut" hidden></div>
+            <ul class="chart-legend" id="legend"><li><i></i><span>Belum ada data</span></li></ul>
+          </div>
+        </section>
+      </div>
+
+      <!-- BARIS BAWAH BENTO (Kiri: Buang ke Trash + Riwayat Cards | Kanan: Tabel Lebar Hasil Preview) -->
+      <div class="bento-bottom">
+        <div class="bottom-left">
+          <!-- Buang ke Trash (gaya Monthly Spending Limit Finexy) -->
+          <section class="card" id="trashPanel">
+            <div class="card-head">
+              <h2 class="card-title">Buang ke Trash</h2>
+              <span class="badge-pill">Aman 30 hari</span>
+            </div>
+
+            <label class="limit-row">
+              <input type="checkbox" id="useLimit">
+              <span>Coba sedikit dulu:</span>
+              <input type="number" id="limit" min="1" value="100" aria-label="Jumlah email percobaan">
+              <span>email terbaru</span>
+            </label>
+
+            <p class="lock-label" id="lockLabel">Ketik <b class="num" id="targetText">0</b> buat mengaktifkan tombol buang</p>
+            <div class="confirm-row">
+              <div class="lock" id="lock">
+                <span class="ghost num" id="ghost">0</span>
+                <span class="typed" id="typed" aria-hidden="true"></span>
+                <input id="confirm" inputmode="numeric" autocomplete="off" aria-labelledby="lockLabel">
+              </div>
+              <button class="btn danger" id="trashBtn" type="button" disabled><svg class="icon"><use href="#i-trash"/></svg><span id="trashLabel">Buang ke Trash</span></button>
+            </div>
+
+            <div id="jobBox">
+              <div class="progress" role="progressbar" aria-label="Progres" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="bar"></div></div>
+              <div class="progress-meta">
+                <span class="num" id="jobText" aria-live="polite">Ketik angka konfirmasi yang sama persis.</span>
+              </div>
+            </div>
+            <div class="error" id="trashError" role="alert" hidden></div>
           </section>
-          <section class="card">
-            <div class="card-head"><h2>Pengirim terbanyak</h2><a class="circle-btn" href="#previewPanel" aria-label="Lihat tabel"><svg class="icon"><use href="#i-arrow"/></svg></a></div>
-            <div class="donut-wrap"><div class="donut" id="donut" role="img" aria-label="Belum ada data"></div></div>
-            <ul class="legend" id="legend"><li><i></i><span>Belum ada data</span></li></ul>
+
+          <!-- Riwayat (gaya My Cards Finexy — kartu charcoal & oranye-koral) -->
+          <section class="card" id="riwayat">
+            <div class="card-head">
+              <div class="brand-inline">
+                <h2 class="card-title">Riwayat pembersihan</h2>
+              </div>
+              <span class="badge-pill num" id="riwayatCountPill">0 batch</span>
+            </div>
+            <div id="logs"><p class="note flush">Belum ada riwayat pembersihan.</p></div>
+            <div class="error" id="logError" role="alert" hidden></div>
           </section>
         </div>
 
+        <!-- Kanan Lebar: Hasil Preview (gaya Recent Activities Finexy) -->
         <section class="card" id="previewPanel" aria-live="polite">
-          <div class="card-head"><h2>Hasil preview</h2></div>
+          <div class="card-head">
+            <h2 class="card-title">Hasil preview</h2>
+            <div class="preview-tools">
+              <div class="search-box">
+                <svg class="icon"><use href="#i-search"/></svg>
+                <input id="previewSearch" type="search" placeholder="Cari pengirim atau subjek…" aria-label="Cari pengirim atau subjek">
+              </div>
+              <span class="badge-pill num" id="previewFilterPill">0 sampel</span>
+            </div>
+          </div>
+
           <div class="empty" id="previewEmpty">
             <svg class="icon" id="previewEmptyIcon"><use href="#i-mail"/></svg>
-            <span id="previewEmptyText">Pilih filter atau resep, lalu klik <b>Lihat email yang kena</b>.<br>Belum ada email yang diubah.</span>
+            <span id="previewEmptyText">Pilih filter atau klik salah satu <b>Resep cepat</b>, lalu klik <b>Lihat email yang kena</b>.<br>Belum ada email yang diubah.</span>
           </div>
+
           <div class="empty" id="previewLoading" hidden>
             <span class="spinner spinner-lg" aria-hidden="true"></span>
             <span>Mencari email yang cocok…</span>
           </div>
+
           <div id="previewResult" hidden>
             <div class="table-wrap" id="sampleWrap">
               <table>
-                <thead><tr><th>Tanggal</th><th>Pengirim</th><th>Subjek</th></tr></thead>
+                <thead><tr><th>Pengirim</th><th>Subjek</th><th>Status</th><th>Tanggal</th></tr></thead>
                 <tbody id="sample"></tbody>
               </table>
             </div>
@@ -418,43 +838,7 @@
           <div class="error" id="previewError" role="alert" hidden></div>
         </section>
       </div>
-
-      <!-- Kolom kanan: aksi & riwayat -->
-      <div class="col side">
-        <section class="card" id="trashPanel" hidden>
-          <div class="card-head"><h2>Buang ke Trash</h2></div>
-          <p class="lead">Masih bisa dibalikin dari Riwayat selama 30 hari. Setelah itu Gmail menghapusnya otomatis.</p>
-          <label class="limit">
-            <input type="checkbox" id="useLimit">
-            Coba sedikit dulu, buang
-            <input type="number" id="limit" min="1" value="100" aria-label="Jumlah email percobaan">
-            email terbaru aja
-          </label>
-          <p class="lock-label" id="lockLabel">Ketik <b class="num" id="targetText">0</b> buat konfirmasi</p>
-          <div class="lock" id="lock">
-            <span class="ghost num" id="ghost">0</span>
-            <span class="typed" id="typed" aria-hidden="true"></span>
-            <input id="confirm" inputmode="numeric" autocomplete="off" aria-labelledby="lockLabel">
-          </div>
-          <div class="trash-actions">
-            <button class="btn danger" id="trashBtn" disabled><svg class="icon"><use href="#i-trash"/></svg><span id="trashLabel">Buang ke Trash</span></button>
-            <span class="hint">Tombol aktif kalau angkanya sama persis.</span>
-          </div>
-          <div id="jobBox" hidden>
-            <div class="progress" role="progressbar" aria-label="Progres" aria-valuemin="0" aria-valuemax="100"><div id="bar"></div></div>
-            <p class="note num" id="jobText" aria-live="polite"></p>
-          </div>
-          <div class="error" id="trashError" role="alert" hidden></div>
-        </section>
-
-        <section class="card" id="riwayat">
-          <div class="card-head"><h2>Riwayat</h2></div>
-          <p class="lead">Balikin email yang pernah dibuang, selama masih ada di Trash.</p>
-          <div id="logs"><p class="note flush">Belum ada riwayat.</p></div>
-          <div class="error" id="logError" role="alert" hidden></div>
-        </section>
-      </div>
-    </div>
+    </main>
   </div>
 </div>
 
@@ -463,9 +847,20 @@ const TOKEN = document.querySelector('meta[name=token]').content;
 const TAURI = window.__TAURI__;
 const IS_TAURI = Boolean(TAURI?.core?.invoke);
 const $ = (id) => document.getElementById(id);
-const fmt = (n) => n.toLocaleString('id-ID');
-const COLORS = ['#f97316', '#3b82f6', '#7c3aed', '#14b8a6', '#e9ecf1'];
-let lastFilters = null, lastCount = 0, polling = null, statusTimer = null, lastFinishedJobId = null, previewSeq = 0;
+const fmt = (n) => Number(n || 0).toLocaleString('id-ID');
+const COLORS = ['#f25f2c', '#2563eb', '#7c3aed', '#15803d', '#64748b'];
+let lastFilters = null, lastCount = 0, lastSample = [], polling = null, statusTimer = null, lastFinishedJobId = null, previewSeq = 0;
+
+// Mode Terang / Gelap (kapsul kiri atas Finexy)
+function setTheme(mode) {
+  const next = mode === 'dark' ? 'dark' : 'light';
+  document.documentElement.dataset.theme = next;
+  $('themeLightBtn').setAttribute('aria-pressed', String(next === 'light'));
+  $('themeDarkBtn').setAttribute('aria-pressed', String(next === 'dark'));
+}
+$('themeLightBtn').onclick = () => setTheme('light');
+$('themeDarkBtn').onclick = () => setTheme('dark');
+$('focusSearchBtn').onclick = () => $('previewSearch').focus();
 
 async function invokeTauri(cmd, args) {
   try {
@@ -512,33 +907,36 @@ async function pickCredentials() {
     await invokeTauri('import_credentials');
     await refreshStatus();
   } catch (err) {
-    const st = $('status');
-    st.className = 'status warn';
-    st.textContent = err.message;
+    $('accountPill').className = 'account-pill warn';
+    $('status').textContent = err.message;
   }
 }
 
-// Status akun
+// Status akun (pill kanan atas gaya Finexy)
 async function refreshStatus() {
   if (statusTimer) { clearTimeout(statusTimer); statusTimer = null; }
   const s = await api('/api/status');
-  const st = $('status'), btn = $('loginBtn'), credsBtn = $('credsBtn'), logoutBtn = $('logoutRailBtn');
-  st.className = 'status';
+  const pill = $('accountPill'), st = $('status'), sub = $('statusSub');
+  const btn = $('loginBtn'), credsBtn = $('credsBtn'), logoutBtn = $('logoutRailBtn');
+  pill.className = 'account-pill';
   btn.hidden = true;
   credsBtn.hidden = true;
   logoutBtn.hidden = true;
   btn.dataset.action = 'login';
 
   if (!s.credentials) {
-    st.classList.add('warn');
-    st.innerHTML = 'Belum ada credentials.json. <a href="https://github.com/BagusSedana/gmail-cleaner#%EF%B8%8F-setup-google-sekali-aja-10-menit" target="_blank" rel="noopener">Cara setup</a>';
+    pill.classList.add('warn');
+    st.textContent = 'Belum ada credentials.json';
+    sub.innerHTML = '<a href="https://github.com/BagusSedana/gmail-cleaner#%EF%B8%8F-setup-google-sekali-aja-10-menit" target="_blank" rel="noopener">Lihat cara setup</a>';
     if (IS_TAURI) {
       btn.hidden = false;
       btn.textContent = 'Pilih credentials.json';
       btn.dataset.action = 'import';
     }
   } else if (s.login.running) {
-    st.classList.add('warn'); st.textContent = 'Selesaikan login di tab Google…';
+    pill.classList.add('warn');
+    st.textContent = 'Menunggu login di browser…';
+    sub.textContent = 'Selesaikan izin OAuth Google';
     if (IS_TAURI) {
       btn.hidden = false;
       btn.textContent = 'Batal';
@@ -546,12 +944,18 @@ async function refreshStatus() {
     }
     statusTimer = setTimeout(refreshStatus, 2000);
   } else if (!s.loggedIn) {
-    st.classList.add('warn'); st.textContent = s.login.error ? `Login gagal: ${s.login.error}` : 'Belum login';
+    pill.classList.add('warn');
+    st.textContent = s.login.error ? `Login gagal: ${s.login.error}` : 'Belum tersambung';
+    sub.textContent = 'Klik Login Google untuk mulai';
     if (IS_TAURI) credsBtn.hidden = false;
-    btn.hidden = false; btn.textContent = 'Login Google';
+    btn.hidden = false;
+    btn.textContent = 'Login Google';
   } else {
-    st.classList.add('ok'); st.textContent = 'Tersambung ke Gmail';
-    btn.hidden = false; btn.textContent = 'Login ulang';
+    pill.classList.add('ok');
+    st.textContent = 'Tersambung ke Gmail';
+    sub.textContent = 'Izin aman: gmail.modify';
+    btn.hidden = false;
+    btn.textContent = 'Login ulang';
     if (IS_TAURI) logoutBtn.hidden = false;
   }
   if (s.job?.status === 'running') watchJob();
@@ -567,9 +971,8 @@ $('loginBtn').onclick = async () => {
     await api('/api/login', {});
     await refreshStatus();
   } catch (err) {
-    const st = $('status');
-    st.className = 'status warn';
-    st.textContent = err.message;
+    $('accountPill').className = 'account-pill warn';
+    $('status').textContent = err.message;
   }
 };
 $('credsBtn').onclick = () => pickCredentials();
@@ -583,7 +986,7 @@ $('logoutRailBtn').onclick = async () => {
   }
 };
 
-// Filter
+// Filter & pill umur
 function formatAgeCutoff(age, unit) {
   const n = parseInt(age, 10);
   if (!Number.isFinite(n) || n <= 0) return '';
@@ -596,7 +999,7 @@ function formatAgeCutoff(age, unit) {
 }
 function syncPills() {
   const age = $('age').value.trim(), unit = $('ageUnit').value;
-  const v = age + unit;
+  const v = age ? age + unit : '';
   document.querySelectorAll('.pill[data-age]').forEach((p) => p.setAttribute('aria-pressed', String(p.dataset.age === v)));
   const cutoff = formatAgeCutoff(age, unit);
   $('ageHint').textContent = cutoff
@@ -611,7 +1014,14 @@ function setActiveRecipe(active = null) {
   });
 }
 document.querySelectorAll('.pill[data-age]').forEach((p) => p.onclick = () => {
-  $('age').value = parseInt(p.dataset.age, 10); $('ageUnit').value = p.dataset.age.slice(-1); syncPills(); setActiveRecipe(null);
+  if (!p.dataset.age) {
+    $('age').value = '';
+  } else {
+    $('age').value = parseInt(p.dataset.age, 10);
+    $('ageUnit').value = p.dataset.age.slice(-1);
+  }
+  syncPills();
+  setActiveRecipe(null);
 });
 $('age').oninput = () => { syncPills(); setActiveRecipe(null); };
 $('ageUnit').onchange = () => { syncPills(); setActiveRecipe(null); };
@@ -648,39 +1058,125 @@ function readFilters() {
   return f;
 }
 
-function cell(text, cls) { const td = document.createElement('td'); td.textContent = text; if (cls) td.className = cls; return td; }
 function shortDate(d) { const x = new Date(d); return isNaN(x) ? d : x.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }); }
-function senderName(from) { const m = from.match(/^\s*"?([^"<]+?)"?\s*</); return (m ? m[1] : from).trim() || '(tanpa nama)'; }
+function senderName(from) { const m = String(from || '').match(/^\s*"?([^"<]+?)"?\s*</); return (m ? m[1] : String(from || '')).trim() || '(tanpa nama)'; }
+function senderInitial(name) {
+  const clean = name.replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
+  return clean.slice(0, 2) || 'GM';
+}
 
-// Donat pengirim terbanyak (dari contoh email)
-function renderDonut(sample) {
+// Grafik batang kapsul Pengirim Terbanyak (gaya Profit & Loss Finexy: kapsul hitam + kapsul oranye garis miring)
+function renderSenderChart(sample) {
   const counts = {};
   for (const m of sample) { const n = senderName(m.from); counts[n] = (counts[n] || 0) + 1; }
   const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1]);
-  const top = sorted.slice(0, 4);
-  const rest = sorted.slice(4).reduce((s, [, c]) => s + c, 0);
-  if (rest) top.push(['Lainnya', rest]);
   $('statSenders').textContent = fmt(sorted.length);
-  const total = sample.length || 1;
-  let acc = 0;
-  const stops = top.map(([, c], i) => { const a = acc; acc += (c / total) * 100; return `${COLORS[i]} ${a}% ${acc}%`; });
-  $('donut').style.background = `conic-gradient(${stops.join(',') || '#e9ecf1 0 100%'})`;
-  $('donut').setAttribute('aria-label', top.map(([n, c]) => `${n}: ${c}`).join(', ') || 'Belum ada data');
-  const legend = $('legend'); legend.replaceChildren();
-  if (!top.length) {
+
+  const barsBox = $('senderBars');
+  barsBox.replaceChildren();
+  const legend = $('legend');
+  legend.replaceChildren();
+
+  if (!sorted.length) {
+    barsBox.setAttribute('aria-label', 'Belum ada data');
+    const heights = [36, 52, 40, 62, 46, 32];
+    heights.forEach((h, idx) => {
+      const col = document.createElement('div'); col.className = 'bar-col placeholder';
+      const stack = document.createElement('div'); stack.className = 'bar-stack';
+      const top = document.createElement('div'); top.className = 'bar-top'; top.style.height = Math.round(h * 0.55) + '%';
+      const bot = document.createElement('div'); bot.className = 'bar-bot'; bot.style.height = Math.round(h * 0.45) + '%';
+      const lbl = document.createElement('span'); lbl.className = 'bar-lbl'; lbl.textContent = `#${idx + 1}`;
+      stack.append(top, bot);
+      col.append(stack, lbl);
+      barsBox.append(col);
+    });
     const li = document.createElement('li');
     const dot = document.createElement('i');
     const label = document.createElement('span'); label.textContent = 'Belum ada data';
     li.append(dot, label); legend.append(li);
     return;
   }
-  top.forEach(([n, c], i) => {
+
+  const topBars = sorted.slice(0, 6);
+  const maxVal = Math.max(...topBars.map(([, c]) => c), 1);
+  barsBox.setAttribute('aria-label', topBars.map(([n, c]) => `${n}: ${c}`).join(', '));
+
+  topBars.forEach(([name, c]) => {
+    const ratio = Math.max(0.18, c / maxVal);
+    const totalPct = Math.round(ratio * 100);
+    const orangePct = Math.max(10, Math.round(totalPct * 0.56));
+    const darkPct = Math.max(8, totalPct - orangePct);
+
+    const col = document.createElement('div'); col.className = 'bar-col'; col.title = `${name}: ${c} email`;
+    const stack = document.createElement('div'); stack.className = 'bar-stack';
+    const top = document.createElement('div'); top.className = 'bar-top'; top.style.height = orangePct + '%';
+    const bot = document.createElement('div'); bot.className = 'bar-bot'; bot.style.height = darkPct + '%';
+    const shortLbl = name.split(/\s+/)[0].slice(0, 10);
+    const lbl = document.createElement('span'); lbl.className = 'bar-lbl'; lbl.textContent = shortLbl;
+    stack.append(top, bot);
+    col.append(stack, lbl);
+    barsBox.append(col);
+  });
+
+  const topLegend = sorted.slice(0, 4);
+  const rest = sorted.slice(4).reduce((s, [, c]) => s + c, 0);
+  if (rest) topLegend.push(['Lainnya', rest]);
+  topLegend.forEach(([n, c], i) => {
     const li = document.createElement('li');
-    const dot = document.createElement('i'); dot.style.background = COLORS[i];
+    const dot = document.createElement('i'); dot.style.background = COLORS[i % COLORS.length];
     const label = document.createElement('span'); label.textContent = `${n}: ${c}`;
     li.append(dot, label); legend.append(li);
   });
 }
+
+function renderSampleRows(rows) {
+  const tbody = $('sample');
+  tbody.replaceChildren();
+  rows.forEach((m, idx) => {
+    const tr = document.createElement('tr');
+
+    const tdFrom = document.createElement('td');
+    const wrap = document.createElement('div'); wrap.className = 'sender-cell';
+    const badge = document.createElement('span');
+    const sName = senderName(m.from);
+    badge.className = `sender-badge c${idx % 4}`;
+    badge.textContent = senderInitial(sName);
+    const txt = document.createElement('span'); txt.className = 'sender-text'; txt.textContent = sName; txt.title = m.from || '';
+    wrap.append(badge, txt);
+    tdFrom.append(wrap);
+
+    const tdSubj = document.createElement('td'); tdSubj.className = 'subj';
+    tdSubj.textContent = m.subject || '(tanpa subjek)';
+    tdSubj.title = m.subject || '';
+
+    const tdStatus = document.createElement('td');
+    const st = document.createElement('span'); st.className = 'row-status'; st.textContent = 'Siap ke Trash';
+    tdStatus.append(st);
+
+    const tdDate = document.createElement('td'); tdDate.className = 'date num';
+    tdDate.textContent = shortDate(m.date);
+
+    tr.append(tdFrom, tdSubj, tdStatus, tdDate);
+    tbody.append(tr);
+  });
+}
+
+function filterPreviewTable() {
+  const q = ($('previewSearch').value || '').trim().toLowerCase();
+  const filtered = !q
+    ? lastSample
+    : lastSample.filter((m) =>
+        `${m.from || ''} ${m.subject || ''} ${m.date || ''}`.toLowerCase().includes(q)
+      );
+  renderSampleRows(filtered);
+  $('previewFilterPill').textContent = `${fmt(filtered.length)} sampel`;
+  if (lastCount > 0) {
+    $('sampleNote').textContent = q
+      ? `Menampilkan ${fmt(filtered.length)} hasil pencarian dari ${fmt(lastSample.length)} contoh (${fmt(lastCount)} total cocok).`
+      : `Menampilkan ${fmt(lastSample.length)} contoh dari ${fmt(lastCount)} email cocok. Belum ada yang dibuang.`;
+  }
+}
+$('previewSearch').oninput = filterPreviewTable;
 
 async function runPreview() {
   const seq = ++previewSeq;
@@ -694,19 +1190,17 @@ async function runPreview() {
     const filters = readFilters();
     const r = await api('/api/preview', { filters, show: 50 });
     if (seq !== previewSeq) return;
-    lastFilters = filters; lastCount = r.count;
+    lastFilters = filters; lastCount = r.count; lastSample = r.sample || [];
+    $('previewSearch').value = '';
     $('count').textContent = fmt(r.count);
-    $('countSub').textContent = r.count ? 'email cocok sama filter kamu' : 'Nggak ada email yang cocok.';
-    $('statSample').textContent = fmt(r.sample.length);
-    renderDonut(r.sample);
+    $('countSub').textContent = r.count ? 'Siap dibuang ke Trash' : 'Nggak ada yang cocok';
+    $('statSample').textContent = fmt(lastSample.length);
+    renderSenderChart(lastSample);
     $('previewLoading').hidden = true;
-    const tbody = $('sample'); tbody.replaceChildren();
-    for (const m of r.sample) {
-      const tr = document.createElement('tr');
-      tr.append(cell(shortDate(m.date), 'date'), cell(m.from, 'from'), cell(m.subject || '(tanpa subjek)'));
-      tbody.append(tr);
-    }
+
     if (r.count === 0) {
+      $('sample').replaceChildren();
+      $('previewFilterPill').textContent = '0 sampel';
       $('previewResult').hidden = true;
       $('previewEmpty').hidden = false;
       const icon = $('previewEmptyIcon');
@@ -717,11 +1211,9 @@ async function runPreview() {
       $('previewEmpty').hidden = true;
       $('previewResult').hidden = false;
       $('sampleWrap').hidden = false;
-      $('sampleNote').textContent = `Menampilkan ${fmt(r.sample.length)} dari ${fmt(r.count)} email. Ini baru preview, belum ada yang dibuang.`;
+      filterPreviewTable();
     }
-    $('trashPanel').hidden = r.count === 0;
     showError('trashError', '');
-    $('jobBox').hidden = true;
     updateTarget();
   } catch (err) {
     if (seq !== previewSeq) return;
@@ -761,7 +1253,7 @@ function renderTyped() {
   const match = v === t && target() > 0;
   $('lock').classList.toggle('match', match);
   $('trashBtn').disabled = !match;
-  $('trashLabel').textContent = `Buang ${fmt(target())} email ke Trash`;
+  $('trashLabel').textContent = target() > 0 ? `Buang ${fmt(target())} email` : 'Buang ke Trash';
 }
 $('confirm').oninput = renderTyped;
 $('useLimit').onchange = updateTarget;
@@ -799,7 +1291,7 @@ $('trashBtn').onclick = async () => {
   } catch (err) {
     prog.classList.toggle('indeterminate', false);
     prog.classList.toggle('running', false);
-    $('jobBox').hidden = true;
+    $('jobText').textContent = 'Ketik angka konfirmasi yang sama persis.';
     showError('trashError', err.message);
     renderTyped();
   } finally {
@@ -838,8 +1330,8 @@ function applyJobUpdate(job) {
     const msg = document.createElement('span'); msg.className = 'done';
     msg.innerHTML = '<svg class="icon"><use href="#i-check"/></svg>';
     msg.append(job.type === 'trash'
-      ? `${fmt(job.done)} email masuk Trash. Gmail menghapusnya permanen setelah 30 hari.`
-      : `${fmt(job.done)} email udah balik dari Trash.`);
+      ? `${fmt(job.done)} email masuk Trash (otomatis terhapus 30 hari).`
+      : `${fmt(job.done)} email berhasil dikembalikan dari Trash.`);
     $('jobText').append(msg);
   }
   if (job.id == null || lastFinishedJobId !== job.id) {
@@ -870,7 +1362,7 @@ function watchJob() {
   }, 800);
 }
 
-// Riwayat
+// Riwayat (kartu hitam & oranye-koral gaya My Cards Finexy)
 function logDate(file) {
   const m = file.match(/^trash-(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})/);
   return m ? new Date(`${m[1]}T${m[2]}:${m[3]}:00Z`).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) : file;
@@ -878,27 +1370,42 @@ function logDate(file) {
 async function loadLogs() {
   try {
     const { logs } = await api('/api/logs');
-    const box = $('logs'); box.replaceChildren();
-    if (!logs.length) { box.innerHTML = '<p class="note flush">Belum ada riwayat.</p>'; return; }
-    const max = Math.max(...logs.map((l) => l.count));
-    for (const l of logs) {
-      const row = document.createElement('div'); row.className = 'log';
-      const top = document.createElement('div'); top.className = 'log-top';
-      const t = document.createElement('strong'); t.textContent = logDate(l.file); t.title = l.query;
-      const c = document.createElement('span'); c.className = 'num'; c.textContent = `${fmt(l.count)} email`;
-      top.append(t, c);
-      const bar = document.createElement('div'); bar.className = 'log-bar';
-      const fill = document.createElement('div'); fill.style.width = Math.max(4, (l.count / max) * 100) + '%';
-      bar.append(fill);
-      const btn = document.createElement('button'); btn.className = 'btn ghost small';
-      btn.innerHTML = '<svg class="icon"><use href="#i-undo"/></svg>Balikin';
+    const totalHistory = logs.reduce((sum, l) => sum + (Number(l.count) || 0), 0);
+    $('statHistory').textContent = fmt(totalHistory);
+    $('riwayatCountPill').textContent = `${fmt(logs.length)} batch`;
+
+    const box = $('logs');
+    box.replaceChildren();
+    if (!logs.length) {
+      box.innerHTML = '<p class="note flush">Belum ada riwayat pembersihan.</p>';
+      return;
+    }
+    const deck = document.createElement('div');
+    deck.className = 'cards-deck';
+    logs.forEach((l, idx) => {
+      const card = document.createElement('div');
+      card.className = `batch-card ${idx % 2 === 0 ? 'dark-card' : 'orange-card'}`;
+
+      const top = document.createElement('div'); top.className = 'batch-top';
+      const chip = document.createElement('span'); chip.className = 'batch-chip'; chip.textContent = 'Aktif';
+      top.append(chip);
+
+      const mid = document.createElement('div');
+      const cnt = document.createElement('div'); cnt.className = 'batch-count num'; cnt.textContent = `${fmt(l.count)} email`;
+      const dt = document.createElement('div'); dt.className = 'batch-date'; dt.textContent = logDate(l.file); dt.title = l.query || '';
+      mid.append(cnt, dt);
+
+      const foot = document.createElement('div'); foot.className = 'batch-foot';
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'batch-restore';
+      btn.innerHTML = '<svg class="icon"><use href="#i-undo"/></svg><span>Balikin</span>';
       btn.setAttribute('aria-label', `Balikin ${l.count} email dari ${logDate(l.file)}`);
       btn.onclick = async () => {
         if (!confirm(`Balikin ${fmt(l.count)} email ini dari Trash?`)) return;
         showError('logError', '');
         const prog = document.querySelector('.progress');
         btn.disabled = true;
-        btn.classList.toggle('loading', true);
         $('trashPanel').hidden = false;
         $('jobBox').hidden = false;
         $('bar').style.width = '0%';
@@ -909,24 +1416,29 @@ async function loadLogs() {
         catch (err) {
           prog.classList.toggle('indeterminate', false);
           prog.classList.toggle('running', false);
-          $('jobBox').hidden = true;
           showError('logError', err.message);
         } finally {
           btn.disabled = false;
-          btn.classList.toggle('loading', false);
         }
       };
-      row.append(top, btn, bar);
-      box.append(row);
-    }
+      foot.append(btn);
+
+      card.append(top, mid, foot);
+      deck.append(card);
+    });
+    box.append(deck);
   } catch (err) { showError('logError', err.message); }
 }
 
 // Sorot ikon sidebar sesuai bagian yang kelihatan
 const railLinks = [...document.querySelectorAll('.rail a[href^="#"]')];
 const io = new IntersectionObserver((entries) => {
+  if ((window.scrollY || 0) < 40) {
+    railLinks.forEach((a, idx) => a.classList.toggle('active', idx === 0));
+    return;
+  }
   for (const e of entries) if (e.isIntersecting) railLinks.forEach((a) => a.classList.toggle('active', a.getAttribute('href') === '#' + e.target.id));
-}, { rootMargin: '-40% 0px -55% 0px' });
+}, { rootMargin: '-35% 0px -55% 0px' });
 railLinks.forEach((a) => {
   const el = document.querySelector(a.getAttribute('href'));
   if (el) io.observe(el);
@@ -953,6 +1465,7 @@ if (IS_TAURI) {
 }
 
 syncPills();
+renderSenderChart([]);
 refreshStatus().catch((err) => { $('status').textContent = err.message; });
 loadLogs();
 </script>

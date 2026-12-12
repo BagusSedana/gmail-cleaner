@@ -64,6 +64,7 @@ function loadUiSandbox({ tauri = false, onInvoke = null } = {}) {
         }
       : {},
     document: {
+      documentElement: makeEl('html'),
       getElementById: getEl,
       querySelector(sel) {
         if (sel === 'meta[name=token]') return { content: 'tok' };
@@ -216,4 +217,60 @@ test('all three quick recipes in HTML parse cleanly and send expected filters', 
     { 'older-than': '1y', category: 'social' },
     { 'older-than': '1y', query: 'larger:10M' },
   ]);
+});
+
+test('Finexy Bento UI contains zero inline style attributes (strict Tauri CSP safe)', () => {
+  const html = readFileSync(join(ROOT, 'ui', 'index.html'), 'utf8');
+  assert.equal(/\bstyle\s*=/i.test(html), false);
+});
+
+test('Finexy Bento UI switches light/dark theme, renders sender bars, filters preview table live, and sums Riwayat', async () => {
+  const { sandbox, getEl } = loadUiSandbox({
+    tauri: true,
+    onInvoke(cmd) {
+      if (cmd === 'get_logs') {
+        return {
+          logs: [
+            { file: 'trash-2026-12-12T08-00-00Z.json', query: 'q1', count: 1200 },
+            { file: 'trash-2026-12-11T08-00-00Z.json', query: 'q2', count: 300 },
+          ],
+        };
+      }
+      if (cmd === 'preview_emails') {
+        return {
+          query: 'older_than:2y -is:starred -is:important',
+          count: 3,
+          sample: [
+            { id: '1', date: '2023-05-01', from: 'Toko Online <promo@toko.id>', subject: 'Diskon 50%' },
+            { id: '2', date: '2023-04-10', from: 'Toko Online <promo@toko.id>', subject: 'Voucher Gratis' },
+            { id: '3', date: '2023-03-15', from: 'Sosmed <notif@sosmed.com>', subject: 'Pesan baru masuk' },
+          ],
+        };
+      }
+      return undefined;
+    },
+  });
+
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(getEl('statHistory').textContent, (1500).toLocaleString('id-ID'));
+
+  sandbox.setTheme('dark');
+  assert.equal(sandbox.document.documentElement.dataset.theme, 'dark');
+  sandbox.setTheme('light');
+  assert.equal(sandbox.document.documentElement.dataset.theme, 'light');
+
+  getEl('age').value = '2';
+  getEl('ageUnit').value = 'y';
+  await getEl('filters').onsubmit({ preventDefault() {} });
+
+  assert.equal(getEl('senderBars').children.length >= 2, true);
+  assert.equal(getEl('sample').children.length, 3);
+
+  getEl('previewSearch').value = 'sosmed';
+  sandbox.filterPreviewTable();
+  assert.equal(getEl('sample').children.length, 1);
+
+  getEl('previewSearch').value = '';
+  sandbox.filterPreviewTable();
+  assert.equal(getEl('sample').children.length, 3);
 });
