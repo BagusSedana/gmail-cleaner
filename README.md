@@ -18,7 +18,7 @@ Preview dulu, buang ke Trash, bisa di-restore. Pakai Gmail API resmi, tanpa kasi
 [![Linux](https://img.shields.io/badge/Linux-FCC624?style=flat-square&logo=linux&logoColor=black)](#-mulai-cepat)
 [![Bahasa Indonesia](https://img.shields.io/badge/bahasa-Indonesia-red?style=flat-square)](#)
 
-[✨ Fitur](#-fitur) · [🚀 Mulai cepat](#-mulai-cepat) · [⚙️ Setup Google](#%EF%B8%8F-setup-google-sekali-aja-10-menit) · [🧹 Cara pakai](#-cara-pakai) · [🧪 Resep](#-resep-siap-pakai) · [🛡️ Keamanan](#%EF%B8%8F-keamanan--privasi) · [❓ FAQ](#-faq)
+[📸 Tampilan](#-tampilan) · [✨ Fitur](#-fitur) · [🚀 Mulai cepat](#-mulai-cepat) · [⚙️ Setup Google](#%EF%B8%8F-setup-google-sekali-aja-10-menit) · [🧹 Cara pakai](#-cara-pakai) · [🧪 Resep](#-resep-siap-pakai) · [🛡️ Keamanan](#%EF%B8%8F-keamanan--privasi) · [❓ FAQ](#-faq)
 
 </div>
 
@@ -28,11 +28,27 @@ Preview dulu, buang ke Trash, bisa di-restore. Pakai Gmail API resmi, tanpa kasi
 
 Inbox 30.000+ email, storage Google hampir penuh, isinya promo marketplace dari 2018, notifikasi sosmed, dan newsletter yang nggak pernah dibaca. Hapus manual dari web Gmail itu capek: maksimal 50–100 per halaman, gampang salah centang, dan nggak ada "undo" massal.
 
-**gmail-cleaner** bikin prosesnya jadi 2 perintah: **lihat dulu**, baru **buang**. Kalau nyesel, tinggal satu perintah buat balikin semuanya.
+**gmail-cleaner** bikin prosesnya jadi 2 langkah: **lihat dulu**, baru **buang**. Kalau nyesel, tinggal satu klik buat balikin semuanya.
 
+## 📸 Tampilan
+
+Jalankan `node cli.js ui`, dashboard-nya kebuka di browser. Desktop muat satu layar, dan di HP otomatis jadi satu kolom.
+
+<p align="center">
+  <img src="assets/ui-desktop.png" alt="Dashboard gmail-cleaner di desktop: filter, jumlah email cocok, grafik pengirim, tabel preview, konfirmasi ketik angka, dan riwayat" width="74%">
+  &nbsp;
+  <img src="assets/ui-mobile.png" alt="Dashboard gmail-cleaner di HP" width="22%">
+</p>
+
+<p align="center"><sub>Screenshot pakai data contoh, bukan email asli.</sub></p>
+
+<details>
+<summary><b>Lebih suka terminal?</b> Lihat contoh CLI-nya</summary>
+<br>
 <div align="center">
 <img src="assets/demo.svg" alt="Contoh preview dan trash di terminal" width="90%">
 </div>
+</details>
 
 ## ✨ Fitur
 
