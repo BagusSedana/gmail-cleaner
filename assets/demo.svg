@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 500" width="960" height="500">
+  <rect width="960" height="500" rx="14" fill="#0d1117"/>
+  <rect width="960" height="40" rx="14" fill="#161b22"/>
+  <rect y="26" width="960" height="14" fill="#161b22"/>
+  <circle cx="26" cy="20" r="7" fill="#ff5f57"/>
+  <circle cx="50" cy="20" r="7" fill="#febc2e"/>
+  <circle cx="74" cy="20" r="7" fill="#28c840"/>
+  <text x="480" y="26" fill="#8b949e" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle">gmail-cleaner — terminal</text>
+
+  <g font-family="'Cascadia Code', Consolas, 'SF Mono', Menlo, monospace" font-size="16" fill="#c9d1d9">
+    <text x="28" y="82"><tspan fill="#3fb950">❯</tspan> node cli.js preview --older-than 5y --category promotions,social</text>
+    <text x="28" y="116" fill="#8b949e">Query Gmail: older_than:5y (category:promotions OR category:social) -is:starred -is:important</text>
+    <text x="28" y="152"><tspan fill="#f0883e" font-weight="700">📬 12840 email cocok.</tspan></text>
+    <text x="48" y="186"><tspan fill="#79c0ff">2020-11-03</tspan>  Toko Online &lt;noreply@toko.example&gt;     Flash sale 11.11 ...</text>
+    <text x="48" y="212"><tspan fill="#79c0ff">2020-11-02</tspan>  Sosmed &lt;notif@sosmed.example&gt;          Kamu punya 5 notifikasi baru</text>
+    <text x="48" y="238"><tspan fill="#79c0ff">2020-10-29</tspan>  Newsletter &lt;news@blog.example&gt;         Rangkuman mingguan #212</text>
+    <text x="48" y="264" fill="#8b949e">... dan 12837 email lainnya (tambah --show buat lihat lebih banyak)</text>
+
+    <text x="28" y="314"><tspan fill="#3fb950">❯</tspan> node cli.js trash --older-than 5y --category promotions,social</text>
+    <text x="28" y="348"><tspan fill="#f0883e" font-weight="700">🗑️  12840 email bakal dibuang ke Trash.</tspan> <tspan fill="#8b949e">Contohnya: ...</tspan></text>
+    <text x="28" y="374">Ketik angka <tspan fill="#ffa657" font-weight="700">12840</tspan> buat lanjut (apa pun selain itu = batal): <tspan fill="#f8fafc" font-weight="700">12840</tspan></text>
+    <text x="28" y="408" fill="#3fb950">✅ 12840 email masuk Trash. Gmail otomatis hapus permanen setelah 30 hari.</text>
+    <text x="28" y="434" fill="#8b949e">Nyesel? Jalankan: node cli.js restore logs/trash-2026-12-12T08-00-00-000Z.json</text>
+    <text x="28" y="476"><tspan fill="#3fb950">❯</tspan> <tspan fill="#c9d1d9">▋</tspan></text>
+  </g>
+</svg>

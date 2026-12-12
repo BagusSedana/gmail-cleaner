@@ -1,116 +1,266 @@
+<div align="center">
+
+<img src="assets/banner.svg" alt="gmail-cleaner: bersihin ribuan email lama dalam hitungan menit" width="100%">
+
 # gmail-cleaner
 
-Bersihin email Gmail yang numpuk (terutama yang udah bertahun-tahun), pakai **Gmail API resmi** lewat login Google kamu sendiri. Nggak perlu kasih password ke siapa pun.
+**Bersihin ribuan email Gmail yang numpuk bertahun-tahun, dalam hitungan menit.**<br>
+Preview dulu, buang ke Trash, bisa di-restore. Pakai Gmail API resmi, tanpa kasih password ke siapa pun.
 
-Aman by default:
-- **Preview dulu**: lihat berapa email & email apa aja yang kena, tanpa ngubah apa pun.
-- **Cuma buang ke Trash**, bukan hapus permanen. Gmail otomatis hapus isi Trash setelah 30 hari, jadi masih bisa dibalikin.
-- **Email berbintang ⭐ & bertanda "Penting" selalu dilindungi**, nggak bakal kena walaupun cocok sama filter.
-- Sebelum buang, kamu harus **ngetik jumlah emailnya** buat konfirmasi.
-- Tiap kali buang, daftar email disimpan di folder `logs/` → bisa di-**restore** sekali perintah.
-- Tools ini bahkan nggak minta izin "hapus permanen" ke Google (scope-nya cuma `gmail.modify`).
+[![Node.js](https://img.shields.io/badge/node-%E2%89%A520-339933?style=for-the-badge&logo=nodedotjs&logoColor=white)](https://nodejs.org)
+[![Dependencies](https://img.shields.io/badge/dependencies-0-2ea44f?style=for-the-badge)](package.json)
+[![License](https://img.shields.io/badge/license-MIT-blue?style=for-the-badge)](LICENSE)
+[![Tests](https://img.shields.io/badge/tests-node%20--test-f59e0b?style=for-the-badge)](test)
+[![Stars](https://img.shields.io/github/stars/BagusSedana/gmail-cleaner?style=for-the-badge&logo=github&color=f43f5e)](https://github.com/BagusSedana/gmail-cleaner/stargazers)
 
-Butuh **Node.js 20+**. Nggak ada `npm install`, nggak ada dependency.
+[![Windows](https://img.shields.io/badge/Windows-0078D6?style=flat-square&logo=windows&logoColor=white)](#-mulai-cepat)
+[![macOS](https://img.shields.io/badge/macOS-000000?style=flat-square&logo=apple&logoColor=white)](#-mulai-cepat)
+[![Linux](https://img.shields.io/badge/Linux-FCC624?style=flat-square&logo=linux&logoColor=black)](#-mulai-cepat)
+[![Bahasa Indonesia](https://img.shields.io/badge/bahasa-Indonesia-red?style=flat-square)](#)
 
-## Setup (sekali aja, ±10 menit)
+[✨ Fitur](#-fitur) · [🚀 Mulai cepat](#-mulai-cepat) · [⚙️ Setup Google](#%EF%B8%8F-setup-google-sekali-aja-10-menit) · [🧹 Cara pakai](#-cara-pakai) · [🧪 Resep](#-resep-siap-pakai) · [🛡️ Keamanan](#%EF%B8%8F-keamanan--privasi) · [❓ FAQ](#-faq)
 
-### 1. Bikin project di Google Cloud
+</div>
+
+---
+
+## 🤔 Kenapa ada tools ini?
+
+Inbox 30.000+ email, storage Google hampir penuh, isinya promo marketplace dari 2018, notifikasi sosmed, dan newsletter yang nggak pernah dibaca. Hapus manual dari web Gmail itu capek: maksimal 50–100 per halaman, gampang salah centang, dan nggak ada "undo" massal.
+
+**gmail-cleaner** bikin prosesnya jadi 2 perintah: **lihat dulu**, baru **buang**. Kalau nyesel, tinggal satu perintah buat balikin semuanya.
+
+<div align="center">
+<img src="assets/demo.svg" alt="Contoh preview dan trash di terminal" width="90%">
+</div>
+
+## ✨ Fitur
+
+| | Fitur | Penjelasan |
+|---|---|---|
+| 👀 | **Preview dulu** | Lihat jumlah + contoh email (tanggal, pengirim, subjek) tanpa ngubah apa pun |
+| 🗑️ | **Trash, bukan hapus** | Email cuma dipindah ke Trash. Gmail baru hapus permanen setelah 30 hari |
+| ↩️ | **Restore 1 perintah** | Tiap proses buang nyimpen log ID email, jadi bisa dibalikin semuanya |
+| ⭐ | **Email penting dilindungi** | Email berbintang & bertanda "Penting" **selalu** dikecualikan |
+| ✍️ | **Konfirmasi ketik angka** | Harus ngetik jumlah email yang mau dibuang, biar nggak kepencet |
+| 🎯 | **Filter fleksibel** | Umur email, tanggal, tab kategori, pengirim, sampai query Gmail bebas |
+| 🧪 | **Mode coba-coba** | `--limit 100` buat buang sedikit dulu sebelum yang besar |
+| 🔐 | **Izin minimal** | Cuma minta scope `gmail.modify`: tools ini **nggak bisa** hapus permanen |
+| 📦 | **0 dependency** | Cuma butuh Node.js 20+. Nggak ada `npm install` |
+
+## 🔄 Alurnya
+
+```mermaid
+flowchart LR
+    A[🔑 login<br/>sekali aja] --> B[👀 preview<br/>cek jumlah & contoh]
+    B -->|cocok| C[🗑️ trash<br/>ketik angka konfirmasi]
+    B -->|belum pas| B2[✏️ ubah filter] --> B
+    C --> D[(📄 logs/*.json)]
+    C --> E[🗂️ Trash Gmail<br/>30 hari]
+    D -->|nyesel?| F[↩️ restore]
+    F --> G[📥 balik ke inbox]
+    E -->|lewat 30 hari| H[❌ dihapus otomatis<br/>oleh Gmail]
+```
+
+## 🚀 Mulai cepat
+
+```powershell
+git clone https://github.com/BagusSedana/gmail-cleaner.git
+```
+```powershell
+cd gmail-cleaner
+```
+
+1. Taruh `credentials.json` dari Google Cloud di folder ini ([cara dapetinnya ⬇️](#%EF%B8%8F-setup-google-sekali-aja-10-menit))
+2. Login sekali:
+   ```powershell
+   node cli.js login
+   ```
+3. Lihat dulu email apa aja yang bakal kena:
+   ```powershell
+   node cli.js preview --older-than 5y
+   ```
+4. Kalau udah yakin, buang ke Trash:
+   ```powershell
+   node cli.js trash --older-than 5y
+   ```
+
+> [!TIP]
+> Pertama kali? Coba dulu `trash --older-than 5y --limit 100`, cek hasilnya di Trash Gmail, baru lanjut yang besar.
+
+## ⚙️ Setup Google (sekali aja, ±10 menit)
+
+Tools ini pakai **OAuth app milik kamu sendiri**, jadi data email nggak lewat server siapa pun selain Google.
+
+<details>
+<summary><b>1. Bikin project di Google Cloud</b></summary>
+
 1. Buka https://console.cloud.google.com/ → login pakai akun Gmail yang mau dibersihin.
 2. Klik pilihan project di atas → **New Project** → kasih nama bebas (misal `gmail-cleaner`) → **Create**.
+</details>
 
-### 2. Aktifin Gmail API
+<details>
+<summary><b>2. Aktifin Gmail API</b></summary>
+
 Buka **APIs & Services → Library** → cari **Gmail API** → **Enable**.
+</details>
 
-### 3. Atur layar izin (OAuth consent screen)
+<details>
+<summary><b>3. Atur layar izin (OAuth consent screen)</b></summary>
+
 1. **APIs & Services → OAuth consent screen** (di versi baru namanya **Google Auth Platform**) → **Get started**.
 2. Isi nama app (bebas) + email kamu. Audience: **External**.
 3. Di bagian **Audience / Test users** → **Add users** → masukin **alamat Gmail kamu sendiri**.
    App-nya biarin di status **Testing**, nggak usah di-publish.
+</details>
 
-### 4. Bikin OAuth client
+<details>
+<summary><b>4. Bikin OAuth client</b></summary>
+
 1. **APIs & Services → Credentials** (atau **Clients**) → **Create credentials → OAuth client ID**.
 2. Application type: **Desktop app** → **Create**.
 3. **Download JSON** → ganti nama jadi `credentials.json` → taruh di folder ini (sebelah `cli.js`).
+</details>
 
-### 5. Login
+<details>
+<summary><b>5. Login</b></summary>
+
 ```powershell
 node cli.js login
 ```
 Browser kebuka → pilih akun → bakal ada peringatan **"Google hasn't verified this app"**. Itu wajar karena app-nya punya kamu sendiri: klik **Continue** → centang izin → **Continue**. Kalau sukses, muncul file `token.json`.
 
-> Catatan: selama app di status Testing, login berlaku ±7 hari. Kalau muncul "Sesi habis", tinggal `node cli.js login` lagi.
+> [!NOTE]
+> Selama app di status Testing, login berlaku ±7 hari. Kalau muncul "Sesi habis", tinggal `node cli.js login` lagi.
+</details>
 
-## Cara pakai
+## 🧹 Cara pakai
 
-**Selalu mulai dari `preview`.** Perintah `preview` nggak ngubah apa pun.
+| Perintah | Fungsi | Ngubah email? |
+|---|---|:---:|
+| `node cli.js login` | Login akun Google (sekali aja) | ❌ |
+| `node cli.js preview [filter]` | Lihat jumlah & contoh email yang cocok | ❌ |
+| `node cli.js trash [filter]` | Buang ke Trash (minta konfirmasi dulu) | ✅ |
+| `node cli.js restore <log>` | Balikin email dari Trash pakai file log | ✅ |
 
-```powershell
-node cli.js preview --older-than 5y
-```
+> [!IMPORTANT]
+> **Selalu mulai dari `preview`.** Filter `trash` sama persis dengan `preview`, jadi tinggal ganti kata perintahnya.
 
-Contoh hasil:
-```
-Query Gmail: older_than:5y -is:starred -is:important
+### 🎯 Filter
 
-📬 12840 email cocok.
-
-  2020-11-03  Tokopedia <noreply@tokopedia.com>        Flash sale 11.11 ...
-  2020-11-02  LinkedIn <messages-noreply@linkedin.com> Kamu muncul di 5 pencarian ...
-  ... dan 12820 email lainnya (tambah --show buat lihat lebih banyak)
-```
-
-Kalau udah yakin, ganti `preview` jadi `trash` (filternya sama persis):
-```powershell
-node cli.js trash --older-than 5y
-```
-Tools nampilin lagi jumlah + contohnya, lalu minta kamu ngetik angkanya. Ketik selain angka itu = batal.
-
-### Filter
 Boleh digabung; email harus cocok **semua** filter yang ditulis.
 
 | Filter | Arti | Contoh |
 |---|---|---|
-| `--older-than` | Lebih tua dari (y = tahun, m = bulan, d = hari) | `--older-than 3y` |
+| `--older-than` | Lebih tua dari (`y` tahun, `m` bulan, `d` hari) | `--older-than 3y` |
 | `--before` | Sebelum tanggal | `--before 2022-01-01` |
 | `--category` | Tab Gmail: `promotions`, `social`, `updates`, `forums` | `--category promotions,social` |
-| `--from` | Pengirim (pisah koma = salah satunya) | `--from tokopedia.com,shopee.co.id` |
+| `--from` | Pengirim (pisah koma = salah satunya) | `--from toko.example,sosmed.example` |
 | `--query` | Query bebas, sama kayak kotak search Gmail | `--query "has:attachment larger:5M"` |
 
-Opsi lain:
-- `--show 50` → tampilkan 50 contoh email (default 20).
-- `--limit 100` → (khusus `trash`) cuma buang 100 email terbaru dulu. Enak buat coba-coba.
+| Opsi | Arti |
+|---|---|
+| `--show 50` | Tampilkan 50 contoh email (default 20) |
+| `--limit 100` | (khusus `trash`) cuma buang 100 email terbaru dulu |
 
-### Contoh resep
-```powershell
-node cli.js preview --older-than 2y --category promotions,social
-```
-```powershell
-node cli.js preview --before 2020-01-01 --from noreply@shopee.co.id,tokopedia.com
-```
-```powershell
-node cli.js preview --older-than 3y --query "is:unread"
-```
-```powershell
-node cli.js trash --older-than 5y --limit 100
-```
+> [!TIP]
+> `--query` bisa pakai semua [operator pencarian Gmail](https://support.google.com/mail/answer/7190) (`is:unread`, `has:attachment`, `larger:10M`, `subject:invoice`, `-from:bos@kantor.com`, dll). Cara paling gampang: coba dulu query-nya di kotak search Gmail web, kalau hasilnya pas, copy ke `--query`.
 
-> Tips: `--query` bisa pakai semua operator Gmail (`is:unread`, `has:attachment`, `larger:10M`, `subject:invoice`, `-from:bos@kantor.com`, dll). Cara paling gampang: coba dulu query-nya di kotak search Gmail web, kalau hasilnya pas, copy ke `--query`.
+## 🧪 Resep siap pakai
 
-### Nyesel? Restore
-Setiap `trash` nyimpen file log di `logs/`. Path-nya ditampilkan di akhir proses:
+| Mau bersihin… | Perintah |
+|---|---|
+| Promo & sosmed lebih dari 2 tahun | `node cli.js preview --older-than 2y --category promotions,social` |
+| Semua email sebelum 2020 | `node cli.js preview --before 2020-01-01` |
+| Email lama yang nggak pernah dibuka | `node cli.js preview --older-than 3y --query "is:unread"` |
+| Lampiran gede yang makan storage | `node cli.js preview --older-than 1y --query "larger:10M"` |
+| Notifikasi dari pengirim tertentu | `node cli.js preview --from noreply@toko.example,notif@sosmed.example` |
+| Uji coba aman dulu | `node cli.js trash --older-than 5y --limit 100` |
+
+### ↩️ Nyesel? Restore
+
+Setiap `trash` nyimpen file log di `logs/`, dan path-nya ditampilkan di akhir proses:
+
 ```powershell
 node cli.js restore logs/trash-2026-12-12T08-00-00-000Z.json
 ```
-Restore cuma bisa selama emailnya masih di Trash (maks 30 hari).
 
-## Hal yang perlu diketahui
-- Email di **Spam & Trash** nggak ikut dihitung.
-- Gmail sering otomatis nandain email sebagai **"Penting"**, jadi jumlah yang kena bisa lebih kecil dari yang kamu kira. Itu disengaja biar aman.
-- Puluhan ribu email butuh waktu (beberapa menit). Kalau kena limit Google, tools otomatis nunggu & coba lagi.
-- `credentials.json`, `token.json`, dan `logs/` itu **rahasia**: jangan di-upload/di-share (udah masuk `.gitignore`).
-- Mau putus akses? Buka https://myaccount.google.com/permissions → hapus app-nya, terus hapus `token.json`.
+> [!WARNING]
+> Restore cuma bisa selama emailnya masih di Trash (maks 30 hari). Kalau Trash dikosongin manual, email nggak bisa dibalikin.
 
-## Tes
+## 🛡️ Keamanan & privasi
+
+- 🔑 **Nggak ada password yang diminta atau disimpan.** Login lewat OAuth resmi Google.
+- 🏠 **Semua jalan di komputer kamu.** Nggak ada server pihak ketiga; data cuma lewat Google.
+- 🚫 **Nggak bisa hapus permanen.** Scope-nya cuma `gmail.modify`; tombol "hapus selamanya" tetap di tangan Gmail.
+- 🙈 **File rahasia di-ignore git:** `credentials.json`, `token.json`, dan `logs/` udah masuk `.gitignore`. **Jangan pernah di-share.**
+- ✂️ **Putus akses kapan aja:** buka https://myaccount.google.com/permissions → hapus app-nya, terus hapus `token.json`.
+
+## ❓ FAQ
+
+<details>
+<summary><b>Kenapa jumlah email yang kena lebih sedikit dari perkiraan?</b></summary>
+
+Gmail sering otomatis nandain email sebagai **"Penting"**, dan email penting selalu dilindungi. Itu disengaja biar aman. Email di Spam & Trash juga nggak ikut dihitung.
+</details>
+
+<details>
+<summary><b>Muncul "Google hasn't verified this app". Bahaya nggak?</b></summary>
+
+Nggak. App OAuth-nya kamu bikin sendiri di Google Cloud kamu, jadi wajar belum diverifikasi Google. Klik **Continue**.
+</details>
+
+<details>
+<summary><b>Berapa lama buat puluhan ribu email?</b></summary>
+
+Beberapa menit. Tools memproses beberapa email sekaligus, dan kalau kena batas kecepatan dari Google, otomatis nunggu lalu lanjut lagi.
+</details>
+
+<details>
+<summary><b>Bisa dipakai buat Outlook / Yahoo?</b></summary>
+
+Belum. Saat ini khusus Gmail (termasuk Google Workspace).
+</details>
+
+<details>
+<summary><b>Boleh saya jadikan layanan buat orang lain?</b></summary>
+
+Kodenya MIT, jadi boleh. Tapi kalau dipakai akun orang lain lewat web, app OAuth kamu wajib lolos verifikasi Google, termasuk audit keamanan berbayar, karena izin Gmail termasuk kategori *restricted*. Versi ini dirancang untuk dipakai sendiri.
+</details>
+
+## 🗂️ Struktur project
+
+```
+gmail-cleaner/
+├── cli.js            # entry point: login, preview, trash, restore
+├── lib/
+│   ├── auth.js       # OAuth Google + simpan/refresh token
+│   ├── gmail.js      # panggilan Gmail API (list, trash, untrash) + retry
+│   └── query.js      # ubah opsi CLI jadi query Gmail + proteksi email penting
+├── test/             # tes pakai node --test
+└── assets/           # banner & demo README
+```
+
+## 🧪 Tes
+
 ```powershell
 npm test
 ```
+
+## 🤝 Kontribusi
+
+Ide, laporan bug, dan PR sangat diterima! Baca [CONTRIBUTING.md](CONTRIBUTING.md) dulu ya.
+
+## 📄 Lisensi
+
+[MIT](LICENSE) © BagusSedana
+
+<div align="center">
+
+<sub>Proyek independen, tidak berafiliasi dengan atau didukung oleh Google. Gmail adalah merek dagang Google LLC.</sub>
+
+<br>
+
+**Kalau tools ini bikin inbox kamu lega, kasih ⭐ ya!**
+
+</div>
