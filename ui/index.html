@@ -1,0 +1,657 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="token" content="__TOKEN__">
+<title>gmail-cleaner</title>
+<style>
+  /* Dashboard lembut: kartu putih membulat, pill hitam, aksen oranye & biru */
+  :root {
+    --page: #eef0f4;
+    --card: #ffffff;
+    --fg: #15171c;
+    --muted: #5f6672;
+    --line: #e4e7ec;
+    --soft: #f5f6f8;
+    --black: #15171c;
+    --orange: #f97316;
+    --blue: #3b82f6;
+    --violet: #7c3aed;
+    --peach: #fdf0e8;
+    --sky: #eaf2fe;
+    --mint: #e8f7ef;
+    --lilac: #f1ecfd;
+    --danger: #dc2626;
+    --danger-hover: #b91c1c;
+    --ok: #047857;
+    --r-xl: 28px;
+    --r-lg: 18px;
+    --font: Inter, "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+    --ease: cubic-bezier(.2, .7, .2, 1);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--fg); font: 15px/1.55 var(--font); -webkit-font-smoothing: antialiased; }
+  a { color: var(--blue); text-underline-offset: 3px; }
+  button, input, select { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  .num { font-variant-numeric: tabular-nums; }
+  .icon { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* Rangka */
+  .app { display: grid; grid-template-columns: 76px 1fr; min-height: 100vh; }
+  .rail { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 24px 0; }
+  .rail a { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--card); color: var(--fg); transition: background .2s var(--ease), color .2s var(--ease); }
+  .rail a:hover { background: #dfe3ea; }
+  .rail a.active { background: var(--black); color: #fff; }
+  .rail .spacer { flex: 1; }
+  .content { padding: 24px 28px 64px 4px; min-width: 0; }
+  @media (max-width: 860px) { .app { grid-template-columns: 1fr; } .rail { display: none; } .content { padding: 20px 16px 56px; } }
+
+  /* Header */
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 20px; letter-spacing: -.4px; }
+  .brand .mark { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--black); color: #fff; }
+  .seg { display: flex; gap: 6px; flex-wrap: wrap; }
+  .pill { min-height: 40px; padding: 8px 18px; border-radius: 999px; border: 1px solid #d5d9e0; background: var(--card); cursor: pointer; font-size: 14px; font-weight: 500; transition: background .2s var(--ease), color .2s var(--ease), border-color .2s var(--ease); }
+  .pill:hover { border-color: #b9bfc9; }
+  .pill[aria-pressed="true"] { background: var(--black); border-color: var(--black); color: #fff; }
+  .account { display: flex; align-items: center; gap: 8px; }
+  .status { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 8px 16px; border-radius: 999px; background: var(--card); font-size: 14px; color: var(--muted); }
+  .status::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #a3aab5; }
+  .status.ok::before { background: #22c55e; }
+  .status.warn::before { background: var(--orange); }
+
+  .title { margin: 28px 0 22px; }
+  .title p { margin: 0 0 2px; color: var(--muted); font-size: 16px; }
+  .title h1 { margin: 0; font-size: clamp(32px, 5vw, 48px); font-weight: 400; letter-spacing: -1.4px; line-height: 1.1; }
+
+  /* Grid kartu */
+  .grid { display: grid; grid-template-columns: 340px 1fr; gap: 18px; align-items: start; }
+  .col { display: grid; gap: 18px; min-width: 0; }
+  .duo { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  @media (max-width: 1180px) { .grid { grid-template-columns: 1fr; } }
+  @media (max-width: 700px) { .duo { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border-radius: var(--r-xl); padding: 24px; min-width: 0; }
+  .card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+  .card h2 { margin: 0; font-size: 18px; font-weight: 600; letter-spacing: -.2px; }
+  .circle-btn { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; border: 1px solid #d5d9e0; background: var(--card); color: var(--fg); cursor: pointer; text-decoration: none; }
+  .circle-btn:hover { border-color: #b9bfc9; }
+  .lead { margin: -6px 0 16px; color: var(--muted); font-size: 14px; }
+
+  /* Form */
+  .field { margin-bottom: 14px; }
+  .field > label, .field > .label { display: block; font-weight: 500; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+  .hint { color: var(--muted); font-size: 12.5px; margin-top: 5px; }
+  input[type=text], input[type=number], input[type=date], select {
+    width: 100%; min-height: 44px; padding: 10px 14px; border-radius: 14px; border: 1px solid #d5d9e0; background: var(--card);
+    transition: border-color .2s var(--ease), box-shadow .2s var(--ease);
+  }
+  input:hover, select:hover { border-color: #b9bfc9; }
+  input:focus-visible, select:focus-visible { outline: none; border-color: var(--blue); box-shadow: 0 0 0 3px rgba(59,130,246,.18); }
+  input::placeholder { color: #98a0ac; }
+  .row { display: flex; gap: 8px; }
+  .row > :first-child { flex: 0 0 84px; }
+  .row > :last-child { flex: 1; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { position: relative; }
+  .chip input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+  .chip span { display: inline-flex; align-items: center; min-height: 38px; padding: 7px 15px; border-radius: 999px; border: 1px solid #d5d9e0; font-size: 14px; cursor: pointer; transition: background .2s var(--ease), color .2s var(--ease); }
+  .chip input:checked + span { background: var(--black); border-color: var(--black); color: #fff; }
+  .chip input:focus-visible + span { outline: 2px solid var(--blue); outline-offset: 2px; }
+
+  /* Resep pastel */
+  .recipes { display: grid; gap: 10px; margin-top: 18px; }
+  .recipe { position: relative; display: block; width: 100%; text-align: left; padding: 16px; border: 0; border-radius: var(--r-lg); cursor: pointer; transition: transform .2s var(--ease); }
+  .recipe:hover { transform: translateY(-1px); }
+  .recipe .r-icon { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: rgba(255,255,255,.75); margin-bottom: 10px; }
+  .recipe strong { display: block; font-size: 15px; font-weight: 600; margin-bottom: 2px; }
+  .recipe small { display: block; color: var(--muted); font-size: 13px; }
+  .recipe .go { position: absolute; top: 14px; right: 14px; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid rgba(21,23,28,.25); }
+  .recipe.peach { background: var(--peach); } .recipe.peach .r-icon { color: var(--orange); }
+  .recipe.sky { background: var(--sky); } .recipe.sky .r-icon { color: var(--blue); }
+  .recipe.lilac { background: var(--lilac); } .recipe.lilac .r-icon { color: var(--violet); }
+
+  .safe { display: flex; gap: 10px; align-items: center; margin: 4px 0 16px; padding: 12px 14px; border-radius: 14px; background: var(--mint); font-size: 13.5px; }
+  .safe .icon { color: var(--ok); }
+
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 10px 20px; border-radius: 999px; border: 1px solid transparent; cursor: pointer; font-weight: 600; font-size: 15px; transition: background .2s var(--ease), opacity .2s; }
+  .btn:disabled { opacity: .4; cursor: not-allowed; }
+  .btn.dark { width: 100%; background: var(--black); color: #fff; }
+  .btn.dark:hover:not(:disabled) { background: #2b2f38; }
+  .btn.danger { background: var(--danger); color: #fff; }
+  .btn.danger:hover:not(:disabled) { background: var(--danger-hover); }
+  .btn.ghost { background: var(--card); border-color: #d5d9e0; }
+  .btn.ghost:hover:not(:disabled) { border-color: #b9bfc9; }
+  .btn.small { min-height: 36px; padding: 6px 14px; font-size: 13.5px; }
+
+  /* Ringkasan */
+  .big { font-size: clamp(40px, 5vw, 56px); font-weight: 400; letter-spacing: -2px; line-height: 1; margin: 6px 0 6px; }
+  .sub { color: var(--muted); font-size: 14px; margin: 0; }
+  .stat-row { display: flex; gap: 10px; margin-top: 18px; flex-wrap: wrap; }
+  .stat { flex: 1; min-width: 110px; padding: 12px 14px; border-radius: 16px; background: var(--soft); }
+  .stat b { display: block; font-size: 18px; font-weight: 600; }
+  .stat span { color: var(--muted); font-size: 12.5px; }
+  .donut-wrap { display: grid; place-items: center; padding: 6px 0 4px; }
+  .donut { width: 168px; height: 168px; border-radius: 50%; background: conic-gradient(#e9ecf1 0 100%); position: relative; }
+  .donut::after { content: ""; position: absolute; inset: 34px; border-radius: 50%; background: var(--card); }
+  .legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; margin: 16px 0 0; padding: 0; list-style: none; font-size: 13px; }
+  .legend li { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; }
+  .legend i { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+  .legend span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 150px; }
+
+  /* Tabel */
+  code.q { display: block; padding: 10px 14px; border-radius: 14px; background: var(--soft); font: 12.5px/1.5 "Cascadia Code", Consolas, monospace; overflow-x: auto; white-space: nowrap; margin-bottom: 14px; }
+  .table-wrap { max-height: 340px; overflow: auto; border-radius: 16px; border: 1px solid var(--line); }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 11px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { position: sticky; top: 0; background: var(--soft); color: var(--muted); font-weight: 500; font-size: 12.5px; }
+  td.date { white-space: nowrap; color: var(--muted); }
+  td.from { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+  tr:last-child td { border-bottom: 0; }
+  .note { color: var(--muted); font-size: 13.5px; margin: 12px 0 0; }
+  .empty { display: grid; place-items: center; gap: 8px; text-align: center; padding: 26px 10px; color: var(--muted); }
+  .empty .icon { width: 28px; height: 28px; }
+
+  /* Konfirmasi */
+  .limit { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 18px; font-size: 14.5px; cursor: pointer; }
+  .limit input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--black); cursor: pointer; }
+  .limit input[type=number] { width: 92px; min-height: 38px; }
+  .lock-label { margin: 0 0 10px; }
+  .lock { position: relative; display: inline-block; max-width: 100%; }
+  .lock .ghost, .lock .typed, .lock input { font: 500 clamp(34px, 6vw, 54px)/1 var(--font); letter-spacing: .14em; font-variant-numeric: tabular-nums; padding: 16px 22px; margin: 0; }
+  .lock .ghost { display: block; color: #d3d8e0; white-space: pre; pointer-events: none; }
+  .lock .typed { position: absolute; inset: 0; white-space: pre; pointer-events: none; }
+  .lock .typed .ok { color: var(--fg); }
+  .lock .typed .bad { color: var(--danger); text-decoration: underline 3px; text-underline-offset: 6px; }
+  .lock input { position: absolute; inset: 0; width: 100%; background: var(--soft); border: 1.5px solid transparent; border-radius: 20px; color: transparent; caret-color: var(--danger); transition: border-color .2s var(--ease), background .2s var(--ease); }
+  .lock .ghost, .lock .typed { position: relative; z-index: 1; }
+  .lock .typed { position: absolute; }
+  .lock input:focus-visible { outline: none; border-color: var(--danger); background: #fff; }
+  .lock.match input { border-color: #22c55e; background: #fff; }
+  .trash-actions { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 18px; }
+  .progress { height: 10px; border-radius: 999px; background: var(--soft); overflow: hidden; }
+  .progress > div { height: 100%; width: 0; background: var(--orange); border-radius: 999px; transition: width .3s var(--ease); }
+  .done { display: inline-flex; align-items: center; gap: 8px; color: var(--ok); font-weight: 600; }
+
+  /* Riwayat */
+  .log { display: grid; grid-template-columns: 1fr auto; gap: 8px 16px; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--line); }
+  .log:first-child { padding-top: 0; }
+  .log:last-child { border-bottom: 0; padding-bottom: 0; }
+  .log-top { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; }
+  .log-top strong { font-weight: 500; }
+  .log-top span { color: var(--muted); white-space: nowrap; }
+  .log-bar { grid-column: 1; height: 10px; border-radius: 999px; background: var(--soft); overflow: hidden; }
+  .log-bar div { height: 100%; border-radius: 999px; background: var(--violet); }
+  .log .btn { grid-row: 1 / span 2; grid-column: 2; }
+
+  .error { display: flex; gap: 10px; margin-top: 14px; padding: 12px 14px; border-radius: 14px; background: #fdecec; color: #991b1b; font-size: 14px; }
+  [hidden] { display: none !important; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } .recipe:hover { transform: none; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/></symbol>
+  <symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 5h16l-6 8v5l-4 2v-7z"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17h.01"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M7 17 17 7M8 7h9v9"/></symbol>
+  <symbol id="i-tag" viewBox="0 0 24 24"><path d="M20 12 12 20 4 12V4h8z"/><circle cx="8.5" cy="8.5" r="1.5"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 1 1 12 0v5l2 2H4z"/><path d="M10 21h4"/></symbol>
+  <symbol id="i-paperclip" viewBox="0 0 24 24"><path d="m21 11-8.5 8.5a5 5 0 0 1-7-7L14 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 7"/></symbol>
+</svg>
+
+<div class="app">
+  <nav class="rail" aria-label="Navigasi">
+    <a href="#ringkasan" class="active" aria-label="Ringkasan"><svg class="icon"><use href="#i-grid"/></svg></a>
+    <a href="#filterCard" aria-label="Pilih email"><svg class="icon"><use href="#i-filter"/></svg></a>
+    <a href="#previewPanel" aria-label="Hasil preview"><svg class="icon"><use href="#i-list"/></svg></a>
+    <a href="#trashPanel" aria-label="Buang ke Trash"><svg class="icon"><use href="#i-trash"/></svg></a>
+    <a href="#riwayat" aria-label="Riwayat"><svg class="icon"><use href="#i-clock"/></svg></a>
+    <span class="spacer"></span>
+    <a href="https://github.com/BagusSedana/gmail-cleaner#-faq" target="_blank" rel="noopener" aria-label="Bantuan"><svg class="icon"><use href="#i-help"/></svg></a>
+  </nav>
+
+  <div class="content">
+    <header class="top">
+      <div class="brand"><span class="mark"><svg class="icon"><use href="#i-mail"/></svg></span>gmail-cleaner</div>
+      <div class="seg" role="group" aria-label="Umur email">
+        <button class="pill" type="button" data-age="1y" aria-pressed="false">1 tahun</button>
+        <button class="pill" type="button" data-age="3y" aria-pressed="false">3 tahun</button>
+        <button class="pill" type="button" data-age="5y" aria-pressed="true">5 tahun</button>
+        <button class="pill" type="button" data-age="10y" aria-pressed="false">10 tahun</button>
+      </div>
+      <div class="account">
+        <span id="status" class="status">Mengecek…</span>
+        <button id="loginBtn" class="btn ghost small" hidden>Login Google</button>
+      </div>
+    </header>
+
+    <section class="title" id="ringkasan">
+      <p>Bersihin email lama tanpa takut salah hapus</p>
+      <h1>Inbox Cleaner</h1>
+    </section>
+
+    <div class="grid">
+      <!-- Kolom kiri: filter -->
+      <section class="card" id="filterCard">
+        <div class="card-head">
+          <h2>Pilih email</h2>
+          <button class="circle-btn" type="button" id="resetBtn" aria-label="Reset filter"><svg class="icon"><use href="#i-undo"/></svg></button>
+        </div>
+        <form id="filters">
+          <div class="field">
+            <label for="age">Lebih lama dari</label>
+            <div class="row">
+              <input id="age" type="number" min="1" value="5" aria-describedby="ageHint">
+              <select id="ageUnit" aria-label="Satuan umur email">
+                <option value="y" selected>tahun</option>
+                <option value="m">bulan</option>
+                <option value="d">hari</option>
+              </select>
+            </div>
+            <div class="hint" id="ageHint">Kosongkan kalau nggak perlu.</div>
+          </div>
+          <div class="field">
+            <span class="label" id="catLabel">Tab Gmail</span>
+            <div class="chips" role="group" aria-labelledby="catLabel">
+              <label class="chip"><input type="checkbox" name="cat" value="promotions"><span>Promosi</span></label>
+              <label class="chip"><input type="checkbox" name="cat" value="social"><span>Sosial</span></label>
+              <label class="chip"><input type="checkbox" name="cat" value="updates"><span>Update</span></label>
+              <label class="chip"><input type="checkbox" name="cat" value="forums"><span>Forum</span></label>
+            </div>
+          </div>
+          <div class="field">
+            <label for="before">Sebelum tanggal</label>
+            <input id="before" type="date">
+          </div>
+          <div class="field">
+            <label for="from">Dari pengirim</label>
+            <input id="from" type="text" placeholder="toko.com, news@blog.com" aria-describedby="fromHint">
+            <div class="hint" id="fromHint">Pisah pakai koma.</div>
+          </div>
+          <div class="field">
+            <label for="query">Pencarian Gmail</label>
+            <input id="query" type="text" placeholder="is:unread larger:5M">
+          </div>
+          <div class="safe"><svg class="icon"><use href="#i-shield"/></svg>Email berbintang & Penting selalu dilewati.</div>
+          <button class="btn dark" id="previewBtn" type="submit"><svg class="icon"><use href="#i-search"/></svg><span>Lihat email yang kena</span></button>
+        </form>
+
+        <div class="recipes" aria-label="Resep cepat">
+          <button class="recipe peach" type="button" data-recipe='{"older-than":"2y","category":"promotions"}'>
+            <span class="r-icon"><svg class="icon"><use href="#i-tag"/></svg></span>
+            <span class="go" aria-hidden="true"><svg class="icon" style="width:14px;height:14px"><use href="#i-arrow"/></svg></span>
+            <strong>Promo lama</strong>
+            <small>Email promosi lebih dari 2 tahun</small>
+          </button>
+          <button class="recipe sky" type="button" data-recipe='{"older-than":"1y","category":"social"}'>
+            <span class="r-icon"><svg class="icon"><use href="#i-bell"/></svg></span>
+            <span class="go" aria-hidden="true"><svg class="icon" style="width:14px;height:14px"><use href="#i-arrow"/></svg></span>
+            <strong>Notifikasi sosmed</strong>
+            <small>Tab Sosial lebih dari 1 tahun</small>
+          </button>
+          <button class="recipe lilac" type="button" data-recipe='{"older-than":"1y","query":"larger:10M"}'>
+            <span class="r-icon"><svg class="icon"><use href="#i-paperclip"/></svg></span>
+            <span class="go" aria-hidden="true"><svg class="icon" style="width:14px;height:14px"><use href="#i-arrow"/></svg></span>
+            <strong>Lampiran gede</strong>
+            <small>Email di atas 10 MB, lebih dari 1 tahun</small>
+          </button>
+        </div>
+      </section>
+
+      <!-- Kolom kanan -->
+      <div class="col">
+        <div class="duo">
+          <section class="card">
+            <div class="card-head"><h2>Email cocok</h2></div>
+            <p class="big num" id="count">0</p>
+            <p class="sub" id="countSub">Jalankan preview buat lihat jumlahnya.</p>
+            <div class="stat-row">
+              <div class="stat"><b class="num" id="statSample">0</b><span>contoh ditampilkan</span></div>
+              <div class="stat"><b class="num" id="statSenders">0</b><span>pengirim berbeda</span></div>
+            </div>
+          </section>
+          <section class="card">
+            <div class="card-head"><h2>Pengirim terbanyak</h2><a class="circle-btn" href="#previewPanel" aria-label="Lihat tabel"><svg class="icon"><use href="#i-arrow"/></svg></a></div>
+            <div class="donut-wrap"><div class="donut" id="donut" role="img" aria-label="Belum ada data"></div></div>
+            <ul class="legend" id="legend"><li><i style="background:#e9ecf1"></i><span>Belum ada data</span></li></ul>
+          </section>
+        </div>
+
+        <section class="card" id="previewPanel" aria-live="polite">
+          <div class="card-head"><h2>Hasil preview</h2></div>
+          <div class="empty" id="previewEmpty">
+            <svg class="icon"><use href="#i-mail"/></svg>
+            <span>Pilih filter atau resep, lalu klik <b>Lihat email yang kena</b>.<br>Belum ada email yang diubah.</span>
+          </div>
+          <div id="previewResult" hidden>
+            <code class="q" id="queryText"></code>
+            <div class="table-wrap" id="sampleWrap">
+              <table>
+                <thead><tr><th>Tanggal</th><th>Pengirim</th><th>Subjek</th></tr></thead>
+                <tbody id="sample"></tbody>
+              </table>
+            </div>
+            <p class="note" id="sampleNote"></p>
+          </div>
+          <div class="error" id="previewError" role="alert" hidden></div>
+        </section>
+
+        <section class="card" id="trashPanel" hidden>
+          <div class="card-head"><h2>Buang ke Trash</h2></div>
+          <p class="lead">Masih bisa dibalikin dari Riwayat selama 30 hari. Setelah itu Gmail menghapusnya otomatis.</p>
+          <label class="limit">
+            <input type="checkbox" id="useLimit">
+            Coba sedikit dulu, buang
+            <input type="number" id="limit" min="1" value="100" aria-label="Jumlah email percobaan">
+            email terbaru aja
+          </label>
+          <p class="lock-label" id="lockLabel">Ketik <b class="num" id="targetText">0</b> buat konfirmasi</p>
+          <div class="lock" id="lock">
+            <span class="ghost num" id="ghost">0</span>
+            <span class="typed" id="typed" aria-hidden="true"></span>
+            <input id="confirm" inputmode="numeric" autocomplete="off" aria-labelledby="lockLabel">
+          </div>
+          <div class="trash-actions">
+            <button class="btn danger" id="trashBtn" disabled><svg class="icon"><use href="#i-trash"/></svg><span id="trashLabel">Buang ke Trash</span></button>
+            <span class="hint">Tombol aktif kalau angkanya sama persis.</span>
+          </div>
+          <div id="jobBox" hidden style="margin-top:20px">
+            <div class="progress" role="progressbar" aria-label="Progres" aria-valuemin="0" aria-valuemax="100"><div id="bar"></div></div>
+            <p class="note num" id="jobText" aria-live="polite"></p>
+          </div>
+          <div class="error" id="trashError" role="alert" hidden></div>
+        </section>
+
+        <section class="card" id="riwayat">
+          <div class="card-head"><h2>Riwayat</h2></div>
+          <p class="lead">Balikin email yang pernah dibuang, selama masih ada di Trash.</p>
+          <div id="logs"><p class="note" style="margin:0">Belum ada riwayat.</p></div>
+          <div class="error" id="logError" role="alert" hidden></div>
+        </section>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const TOKEN = document.querySelector('meta[name=token]').content;
+const $ = (id) => document.getElementById(id);
+const fmt = (n) => n.toLocaleString('id-ID');
+const COLORS = ['#f97316', '#3b82f6', '#7c3aed', '#14b8a6', '#e9ecf1'];
+let lastFilters = null, lastCount = 0, polling = null;
+
+async function api(path, body) {
+  const res = await fetch(path, {
+    method: body ? 'POST' : 'GET',
+    headers: { 'x-token': TOKEN, 'Content-Type': 'application/json' },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await res.json();
+  if (!res.ok) throw Object.assign(new Error(data.error || 'Ada yang salah.'), data);
+  return data;
+}
+function showError(id, msg) { const el = $(id); el.textContent = msg || ''; el.hidden = !msg; }
+
+// Status akun
+async function refreshStatus() {
+  const s = await api('/api/status');
+  const st = $('status'), btn = $('loginBtn');
+  st.className = 'status'; btn.hidden = true;
+  if (!s.credentials) {
+    st.classList.add('warn');
+    st.innerHTML = 'Belum ada credentials.json. <a href="https://github.com/BagusSedana/gmail-cleaner#%EF%B8%8F-setup-google-sekali-aja-10-menit" target="_blank" rel="noopener">Cara setup</a>';
+  } else if (s.login.running) {
+    st.classList.add('warn'); st.textContent = 'Selesaikan login di tab Google…';
+    setTimeout(refreshStatus, 2000);
+  } else if (!s.loggedIn) {
+    st.classList.add('warn'); st.textContent = s.login.error ? `Login gagal: ${s.login.error}` : 'Belum login';
+    btn.hidden = false; btn.textContent = 'Login Google';
+  } else {
+    st.classList.add('ok'); st.textContent = 'Tersambung ke Gmail';
+    btn.hidden = false; btn.textContent = 'Login ulang';
+  }
+  if (s.job?.status === 'running') watchJob();
+}
+$('loginBtn').onclick = async () => { await api('/api/login', {}); refreshStatus(); };
+
+// Filter
+function syncPills() {
+  const v = $('age').value.trim() + $('ageUnit').value;
+  document.querySelectorAll('.pill[data-age]').forEach((p) => p.setAttribute('aria-pressed', String(p.dataset.age === v)));
+}
+document.querySelectorAll('.pill[data-age]').forEach((p) => p.onclick = () => {
+  $('age').value = parseInt(p.dataset.age, 10); $('ageUnit').value = p.dataset.age.slice(-1); syncPills();
+});
+$('age').oninput = syncPills; $('ageUnit').onchange = syncPills;
+
+function setFilters(f = {}) {
+  const age = f['older-than'] || '';
+  $('age').value = age ? parseInt(age, 10) : '';
+  $('ageUnit').value = age ? age.slice(-1) : 'y';
+  $('before').value = f.before || '';
+  const cats = (f.category || '').split(',');
+  document.querySelectorAll('input[name=cat]').forEach((c) => c.checked = cats.includes(c.value));
+  $('from').value = f.from || '';
+  $('query').value = f.query || '';
+  syncPills();
+}
+$('resetBtn').onclick = () => setFilters({ 'older-than': '5y' });
+document.querySelectorAll('.recipe').forEach((r) => r.onclick = () => {
+  setFilters(JSON.parse(r.dataset.recipe));
+  $('filters').requestSubmit();
+});
+
+function readFilters() {
+  const f = {};
+  const age = $('age').value.trim();
+  if (age) f['older-than'] = age + $('ageUnit').value;
+  if ($('before').value) f.before = $('before').value;
+  const cats = [...document.querySelectorAll('input[name=cat]:checked')].map((c) => c.value);
+  if (cats.length) f.category = cats.join(',');
+  if ($('from').value.trim()) f.from = $('from').value.trim();
+  if ($('query').value.trim()) f.query = $('query').value.trim();
+  return f;
+}
+
+function cell(text, cls) { const td = document.createElement('td'); td.textContent = text; if (cls) td.className = cls; return td; }
+function shortDate(d) { const x = new Date(d); return isNaN(x) ? d : x.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }); }
+function senderName(from) { const m = from.match(/^\s*"?([^"<]+?)"?\s*</); return (m ? m[1] : from).trim() || '(tanpa nama)'; }
+
+// Donat pengirim terbanyak (dari contoh email)
+function renderDonut(sample) {
+  const counts = {};
+  for (const m of sample) { const n = senderName(m.from); counts[n] = (counts[n] || 0) + 1; }
+  const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+  const top = sorted.slice(0, 4);
+  const rest = sorted.slice(4).reduce((s, [, c]) => s + c, 0);
+  if (rest) top.push(['Lainnya', rest]);
+  $('statSenders').textContent = fmt(sorted.length);
+  const total = sample.length || 1;
+  let acc = 0;
+  const stops = top.map(([, c], i) => { const a = acc; acc += (c / total) * 100; return `${COLORS[i]} ${a}% ${acc}%`; });
+  $('donut').style.background = `conic-gradient(${stops.join(',') || '#e9ecf1 0 100%'})`;
+  $('donut').setAttribute('aria-label', top.map(([n, c]) => `${n}: ${c}`).join(', ') || 'Belum ada data');
+  const legend = $('legend'); legend.replaceChildren();
+  top.forEach(([n, c], i) => {
+    const li = document.createElement('li');
+    const dot = document.createElement('i'); dot.style.background = COLORS[i];
+    const label = document.createElement('span'); label.textContent = `${n}: ${c}`;
+    li.append(dot, label); legend.append(li);
+  });
+}
+
+$('filters').onsubmit = async (e) => {
+  e.preventDefault();
+  const btn = $('previewBtn'), label = btn.querySelector('span');
+  btn.disabled = true; label.textContent = 'Menghitung email…';
+  showError('previewError', '');
+  try {
+    const filters = readFilters();
+    const r = await api('/api/preview', { filters, show: 50 });
+    lastFilters = filters; lastCount = r.count;
+    $('count').textContent = fmt(r.count);
+    $('countSub').textContent = r.count ? 'email cocok sama filter kamu' : 'Nggak ada email yang cocok.';
+    $('statSample').textContent = fmt(r.sample.length);
+    renderDonut(r.sample);
+    $('previewEmpty').hidden = true;
+    $('previewResult').hidden = false;
+    $('queryText').textContent = r.query;
+    const tbody = $('sample'); tbody.replaceChildren();
+    for (const m of r.sample) {
+      const tr = document.createElement('tr');
+      tr.append(cell(shortDate(m.date), 'date'), cell(m.from, 'from'), cell(m.subject || '(tanpa subjek)'));
+      tbody.append(tr);
+    }
+    $('sampleWrap').hidden = r.count === 0;
+    $('sampleNote').textContent = r.count === 0
+      ? 'Coba longgarin filternya.'
+      : `Menampilkan ${fmt(r.sample.length)} dari ${fmt(r.count)} email. Ini baru preview, belum ada yang dibuang.`;
+    $('trashPanel').hidden = r.count === 0;
+    showError('trashError', '');
+    $('jobBox').hidden = true;
+    updateTarget();
+  } catch (err) {
+    showError('previewError', err.message);
+  } finally {
+    btn.disabled = false; label.textContent = 'Lihat email yang kena';
+  }
+};
+
+// Konfirmasi ketik angka
+function target() {
+  const lim = $('useLimit').checked ? parseInt($('limit').value, 10) : 0;
+  return lim > 0 ? Math.min(lim, lastCount) : lastCount;
+}
+function updateTarget() {
+  const t = String(target());
+  $('targetText').textContent = fmt(target());
+  $('ghost').textContent = t;
+  $('confirm').maxLength = t.length;
+  $('confirm').value = '';
+  renderTyped();
+}
+function renderTyped() {
+  const t = String(target()), v = $('confirm').value.replace(/\D/g, '');
+  $('confirm').value = v;
+  const typed = $('typed'); typed.replaceChildren();
+  [...v].forEach((ch, i) => {
+    const s = document.createElement('span');
+    s.textContent = ch; s.className = ch === t[i] ? 'ok' : 'bad';
+    typed.append(s);
+  });
+  const match = v === t;
+  $('lock').classList.toggle('match', match);
+  $('trashBtn').disabled = !match;
+  $('trashLabel').textContent = `Buang ${fmt(target())} email ke Trash`;
+}
+$('confirm').oninput = renderTyped;
+$('useLimit').onchange = updateTarget;
+$('limit').oninput = updateTarget;
+
+$('trashBtn').onclick = async () => {
+  showError('trashError', '');
+  $('trashBtn').disabled = true;
+  try {
+    await api('/api/trash', { filters: lastFilters, limit: $('useLimit').checked ? $('limit').value : 0, confirm: $('confirm').value });
+    $('confirm').value = ''; renderTyped();
+    watchJob();
+  } catch (err) {
+    showError('trashError', err.message);
+    renderTyped();
+  }
+};
+
+// Progres buang / balikin
+function watchJob() {
+  if (polling) return;
+  $('trashPanel').hidden = false;
+  $('jobBox').hidden = false;
+  polling = setInterval(async () => {
+    let job;
+    try {
+      ({ job } = await api('/api/status'));
+    } catch {
+      clearInterval(polling); polling = null;
+      showError('trashError', 'Koneksi ke gmail-cleaner putus. Jalankan lagi "node cli.js ui", lalu cek Riwayat.');
+      return;
+    }
+    if (!job) return;
+    const pct = job.total ? Math.round((job.done / job.total) * 100) : 0;
+    $('bar').style.width = pct + '%';
+    document.querySelector('.progress').setAttribute('aria-valuenow', pct);
+    const verb = job.type === 'trash' ? 'Membuang' : 'Mengembalikan';
+    if (job.status === 'running') { $('jobText').textContent = `${verb} ${fmt(job.done)} dari ${fmt(job.total)} email…`; return; }
+    clearInterval(polling); polling = null;
+    if (job.status === 'error') {
+      $('jobText').textContent = `Berhenti di ${fmt(job.done)} dari ${fmt(job.total)} email.`;
+      showError('trashError', job.error);
+    } else {
+      $('jobText').replaceChildren();
+      const msg = document.createElement('span'); msg.className = 'done';
+      msg.innerHTML = '<svg class="icon"><use href="#i-check"/></svg>';
+      msg.append(job.type === 'trash'
+        ? `${fmt(job.done)} email masuk Trash. Gmail menghapusnya permanen setelah 30 hari.`
+        : `${fmt(job.done)} email udah balik dari Trash.`);
+      $('jobText').append(msg);
+    }
+    loadLogs();
+  }, 800);
+}
+
+// Riwayat
+function logDate(file) {
+  const m = file.match(/^trash-(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})/);
+  return m ? new Date(`${m[1]}T${m[2]}:${m[3]}:00Z`).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) : file;
+}
+async function loadLogs() {
+  try {
+    const { logs } = await api('/api/logs');
+    const box = $('logs'); box.replaceChildren();
+    if (!logs.length) { box.innerHTML = '<p class="note" style="margin:0">Belum ada riwayat.</p>'; return; }
+    const max = Math.max(...logs.map((l) => l.count));
+    for (const l of logs) {
+      const row = document.createElement('div'); row.className = 'log';
+      const top = document.createElement('div'); top.className = 'log-top';
+      const t = document.createElement('strong'); t.textContent = logDate(l.file); t.title = l.query;
+      const c = document.createElement('span'); c.className = 'num'; c.textContent = `${fmt(l.count)} email`;
+      top.append(t, c);
+      const bar = document.createElement('div'); bar.className = 'log-bar';
+      const fill = document.createElement('div'); fill.style.width = Math.max(4, (l.count / max) * 100) + '%';
+      bar.append(fill);
+      const btn = document.createElement('button'); btn.className = 'btn ghost small';
+      btn.innerHTML = '<svg class="icon"><use href="#i-undo"/></svg>Balikin';
+      btn.setAttribute('aria-label', `Balikin ${l.count} email dari ${logDate(l.file)}`);
+      btn.onclick = async () => {
+        if (!confirm(`Balikin ${fmt(l.count)} email ini dari Trash?`)) return;
+        showError('logError', '');
+        try { await api('/api/restore', { file: l.file }); watchJob(); }
+        catch (err) { showError('logError', err.message); }
+      };
+      row.append(top, btn, bar);
+      box.append(row);
+    }
+  } catch (err) { showError('logError', err.message); }
+}
+
+// Sorot ikon sidebar sesuai bagian yang kelihatan
+const railLinks = [...document.querySelectorAll('.rail a[href^="#"]')];
+const io = new IntersectionObserver((entries) => {
+  for (const e of entries) if (e.isIntersecting) railLinks.forEach((a) => a.classList.toggle('active', a.getAttribute('href') === '#' + e.target.id));
+}, { rootMargin: '-40% 0px -55% 0px' });
+railLinks.forEach((a) => { const el = document.querySelector(a.getAttribute('href')); if (el) io.observe(el); });
+
+refreshStatus().catch((err) => { $('status').textContent = err.message; });
+loadLogs();
+</script>
+</body>
+</html>

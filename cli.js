@@ -1,13 +1,15 @@
 #!/usr/bin/env node
 // gmail-cleaner: preview → konfirmasi → buang ke Trash. Lihat README.md.
 import { parseArgs } from 'node:util';
-import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, access } from 'node:fs/promises';
 import { createInterface } from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+import { randomBytes } from 'node:crypto';
 import { buildQuery } from './lib/query.js';
 import { createGmail, mapLimit } from './lib/gmail.js';
-import { loadClient, login, tokenProvider } from './lib/auth.js';
+import { loadClient, login, tokenProvider, openBrowser } from './lib/auth.js';
+import { createApp, listen } from './lib/server.js';
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
 const CREDENTIALS = join(ROOT, 'credentials.json');
@@ -17,6 +19,7 @@ const CONCURRENCY = 5;
 
 const HELP = `
 Pakai:
+  node cli.js ui                       Buka tampilan web di browser (paling gampang)
   node cli.js login                    Login akun Google (sekali aja)
   node cli.js preview [filter...]      Lihat berapa & email apa aja yang kena (nggak ngapa-ngapain)
   node cli.js trash   [filter...]      Buang ke Trash (minta konfirmasi dulu)
@@ -32,6 +35,7 @@ Filter (boleh digabung, semuanya harus cocok):
 Opsi lain:
   --show 20                Jumlah contoh email yang ditampilkan (default 20)
   --limit 100              trash: cuma buang N email terbaru dulu (buat coba-coba)
+  --port 3737              ui: port tampilan web (default 3737)
 
 Email berbintang & bertanda "Penting" SELALU dilindungi.
 `;
@@ -120,6 +124,24 @@ async function cmdRestore(file) {
   console.log(`\n✅ ${done} email dikembalikan dari Trash.`);
 }
 
+async function cmdUi(values) {
+  const port = positiveInt(values.port, 'port', 3737);
+  const exists = (p) => access(p).then(() => true, () => false);
+  const handler = createApp({
+    html: await readFile(join(ROOT, 'ui', 'index.html'), 'utf8'),
+    token: randomBytes(24).toString('hex'),
+    logDir: LOG_DIR,
+    concurrency: CONCURRENCY,
+    getGmail: gmailClient,
+    login: async () => login(await loadClient(CREDENTIALS), TOKEN),
+    status: async () => ({ credentials: await exists(CREDENTIALS), loggedIn: await exists(TOKEN) }),
+  });
+  await listen(handler, port);
+  const url = `http://127.0.0.1:${port}`;
+  console.log(`✨ Tampilan gmail-cleaner jalan di ${url}\n   Tekan Ctrl+C buat berhenti.`);
+  openBrowser(url);
+}
+
 async function main() {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
@@ -131,6 +153,7 @@ async function main() {
       query: { type: 'string' },
       show: { type: 'string' },
       limit: { type: 'string' },
+      port: { type: 'string' },
       help: { type: 'boolean', short: 'h' },
     },
   });
@@ -143,6 +166,7 @@ async function main() {
   if (cmd === 'preview') return cmdPreview(values);
   if (cmd === 'trash') return cmdTrash(values);
   if (cmd === 'restore') return cmdRestore(arg);
+  if (cmd === 'ui') return cmdUi(values);
   console.log(HELP);
 }
 

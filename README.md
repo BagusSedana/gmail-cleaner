@@ -10,7 +10,7 @@ Preview dulu, buang ke Trash, bisa di-restore. Pakai Gmail API resmi, tanpa kasi
 [![Node.js](https://img.shields.io/badge/node-%E2%89%A520-339933?style=for-the-badge&logo=nodedotjs&logoColor=white)](https://nodejs.org)
 [![Dependencies](https://img.shields.io/badge/dependencies-0-2ea44f?style=for-the-badge)](package.json)
 [![License](https://img.shields.io/badge/license-MIT-blue?style=for-the-badge)](LICENSE)
-[![Tests](https://img.shields.io/badge/tests-10%20passing-f59e0b?style=for-the-badge)](test)
+[![Tests](https://img.shields.io/badge/tests-18%20passing-f59e0b?style=for-the-badge)](test)
 [![Stars](https://img.shields.io/github/stars/BagusSedana/gmail-cleaner?style=for-the-badge&logo=github&color=f43f5e)](https://github.com/BagusSedana/gmail-cleaner/stargazers)
 
 [![Windows](https://img.shields.io/badge/Windows-0078D6?style=flat-square&logo=windows&logoColor=white)](#-mulai-cepat)
@@ -38,6 +38,7 @@ Inbox 30.000+ email, storage Google hampir penuh, isinya promo marketplace dari 
 
 | | Fitur | Penjelasan |
 |---|---|---|
+| 🖥️ | **Tampilan web** | `node cli.js ui` buka dashboard di browser: filter, resep cepat, grafik pengirim, riwayat |
 | 👀 | **Preview dulu** | Lihat jumlah + contoh email (tanggal, pengirim, subjek) tanpa ngubah apa pun |
 | 🗑️ | **Trash, bukan hapus** | Email cuma dipindah ke Trash. Gmail baru hapus permanen setelah 30 hari |
 | ↩️ | **Restore 1 perintah** | Tiap proses buang nyimpen log ID email, jadi bisa dibalikin semuanya |
@@ -72,15 +73,23 @@ cd gmail-cleaner
 ```
 
 1. Taruh `credentials.json` dari Google Cloud di folder ini ([cara dapetinnya ⬇️](#%EF%B8%8F-setup-google-sekali-aja-10-menit))
-2. Login sekali:
+2. **Paling gampang: buka tampilan web**
+   ```powershell
+   node cli.js ui
+   ```
+   Browser kebuka di `http://127.0.0.1:3737`. Klik **Login Google**, pilih filter atau resep, cek preview, lalu ketik jumlah email buat konfirmasi.
+
+**Lebih suka terminal?** Semua fitur juga ada di CLI:
+
+1. Login sekali:
    ```powershell
    node cli.js login
    ```
-3. Lihat dulu email apa aja yang bakal kena:
+2. Lihat dulu email apa aja yang bakal kena:
    ```powershell
    node cli.js preview --older-than 5y
    ```
-4. Kalau udah yakin, buang ke Trash:
+3. Kalau udah yakin, buang ke Trash:
    ```powershell
    node cli.js trash --older-than 5y
    ```
@@ -138,6 +147,7 @@ Browser kebuka → pilih akun → bakal ada peringatan **"Google hasn't verified
 
 | Perintah | Fungsi | Ngubah email? |
 |---|---|:---:|
+| `node cli.js ui` | Buka tampilan web di browser (`--port` buat ganti port) | lewat konfirmasi |
 | `node cli.js login` | Login akun Google (sekali aja) | ❌ |
 | `node cli.js preview [filter]` | Lihat jumlah & contoh email yang cocok | ❌ |
 | `node cli.js trash [filter]` | Buang ke Trash (minta konfirmasi dulu) | ✅ |
@@ -192,6 +202,7 @@ node cli.js restore logs/trash-2026-12-12T08-00-00-000Z.json
 
 - 🔑 **Nggak ada password yang diminta atau disimpan.** Login lewat OAuth resmi Google.
 - 🏠 **Semua jalan di komputer kamu.** Nggak ada server pihak ketiga; data cuma lewat Google.
+- 🖥️ **Tampilan web cuma bisa dibuka dari komputer ini.** Server-nya cuma dengerin `127.0.0.1`, nolak nama host lain, dan tiap request wajib bawa token acak per sesi, jadi website lain nggak bisa nyuruh dia buang email.
 - 🚫 **Nggak bisa hapus permanen.** Scope-nya cuma `gmail.modify`; tombol "hapus selamanya" tetap di tangan Gmail.
 - 🙈 **File rahasia di-ignore git:** `credentials.json`, `token.json`, dan `logs/` udah masuk `.gitignore`. **Jangan pernah di-share.**
 - ✂️ **Putus akses kapan aja:** buka https://myaccount.google.com/permissions → hapus app-nya, terus hapus `token.json`.
@@ -232,11 +243,14 @@ Kodenya MIT, jadi boleh. Tapi kalau dipakai akun orang lain lewat web, app OAuth
 
 ```
 gmail-cleaner/
-├── cli.js            # entry point: login, preview, trash, restore
+├── cli.js            # entry point: ui, login, preview, trash, restore
 ├── lib/
 │   ├── auth.js       # OAuth Google + simpan/refresh token
 │   ├── gmail.js      # panggilan Gmail API (list, trash, untrash) + retry
-│   └── query.js      # ubah opsi CLI jadi query Gmail + proteksi email penting
+│   ├── query.js      # ubah opsi CLI jadi query Gmail + proteksi email penting
+│   └── server.js     # server lokal + API buat tampilan web (token, cek host)
+├── ui/
+│   └── index.html    # tampilan web (HTML/CSS/JS polos, tanpa framework)
 ├── test/             # tes pakai node --test
 └── assets/           # banner & demo README
 ```
