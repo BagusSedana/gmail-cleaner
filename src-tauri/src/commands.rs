@@ -3,7 +3,7 @@ use crate::error::AppError;
 use crate::gmail::{GmailApi, HttpGmailClient};
 use crate::jobs::{
     CleanerService, GmailFactory, JobResponse, LoginState, LogsResponse, PreviewResponse,
-    ProgressSink, StatusResponse,
+    ProgressSink, RateLimiter, StatusResponse,
 };
 use crate::query::Filters;
 use crate::store::{SecretStore, StoredToken};
@@ -166,6 +166,8 @@ pub struct AppState {
     pub http: reqwest::Client,
     pub service: Arc<CleanerService>,
     pub login: Arc<Mutex<LoginCoordinator>>,
+    pub login_limiter: RateLimiter,
+    pub ui_action_limiter: RateLimiter,
     pub import_in_progress: Arc<AtomicBool>,
     pub close_prompt_open: Arc<AtomicBool>,
 }
@@ -194,6 +196,8 @@ impl AppState {
             http,
             service,
             login: Arc::new(Mutex::new(LoginCoordinator::default())),
+            login_limiter: RateLimiter::new(10, Duration::from_secs(60)),
+            ui_action_limiter: RateLimiter::new(20, Duration::from_secs(60)),
             import_in_progress: Arc::new(AtomicBool::new(false)),
             close_prompt_open: Arc::new(AtomicBool::new(false)),
         }
@@ -270,6 +274,11 @@ pub async fn import_credentials(
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<ImportResponse, AppError> {
+    if !state.ui_action_limiter.allow() {
+        return Err(AppError::conflict(
+            "Terlalu banyak permintaan. Tunggu sebentar lalu coba lagi.",
+        ));
+    }
     let _guard = ImportGuard::acquire(&state.import_in_progress)?;
     if state.service.is_job_running().is_some() {
         return Err(AppError::conflict(
@@ -341,6 +350,11 @@ pub fn start_login(
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<LoginStartResponse, AppError> {
+    if !state.login_limiter.allow() {
+        return Err(AppError::conflict(
+            "Terlalu banyak percobaan login. Tunggu sebentar lalu coba lagi.",
+        ));
+    }
     let (login_id, cancel_rx, client) = {
         let mut login = state.login.lock().unwrap();
         if login.state().running {
@@ -428,7 +442,16 @@ pub fn get_logs(state: State<'_, AppState>) -> Result<LogsResponse, AppError> {
 }
 
 #[tauri::command]
-pub fn open_external_url(url: String, app: AppHandle) -> Result<(), AppError> {
+pub fn open_external_url(
+    url: String,
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<(), AppError> {
+    if !state.ui_action_limiter.allow() {
+        return Err(AppError::conflict(
+            "Terlalu banyak permintaan membuka link. Tunggu sebentar.",
+        ));
+    }
     let valid = validate_external_url(&url)?;
     app.opener()
         .open_url(valid.as_str(), None::<&str>)

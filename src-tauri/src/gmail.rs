@@ -3,6 +3,7 @@ use crate::error::AppError;
 use async_trait::async_trait;
 use reqwest::Method;
 use serde::{Deserialize, Serialize};
+use std::collections::HashSet;
 use std::future::Future;
 use std::sync::Arc;
 use std::time::Duration;
@@ -13,6 +14,7 @@ use url::Url;
 pub const GMAIL_API_BASE: &str = "https://gmail.googleapis.com/gmail/v1/users/me";
 pub const BATCH_SIZE: usize = 1000;
 const MAX_RETRIES: u32 = 6;
+const MAX_LIST_PAGES: usize = 2000;
 
 pub fn is_valid_message_id(id: &str) -> bool {
     (1..=64).contains(&id.len())
@@ -255,7 +257,15 @@ impl GmailApi for HttpGmailClient {
     async fn list_ids(&self, query: &str) -> Result<Vec<String>, AppError> {
         let mut ids = Vec::new();
         let mut page_token: Option<String> = None;
+        let mut seen_tokens: HashSet<String> = HashSet::new();
+        let mut pages = 0usize;
         loop {
+            pages += 1;
+            if pages > MAX_LIST_PAGES {
+                return Err(AppError::bad_request(
+                    "Terlalu banyak halaman email (batas keamanan tercapai). Persempit filter kamu.",
+                ));
+            }
             let mut url = self.endpoint(&["messages"])?;
             {
                 let mut pairs = url.query_pairs_mut();
@@ -274,7 +284,14 @@ impl GmailApi for HttpGmailClient {
                 );
             }
             match data.next_page_token.filter(|s| !s.is_empty()) {
-                Some(next) => page_token = Some(next),
+                Some(next) => {
+                    if !seen_tokens.insert(next.clone()) {
+                        return Err(AppError::internal(
+                            "Token halaman Gmail berulang. Dibatalkan demi keamanan.",
+                        ));
+                    }
+                    page_token = Some(next);
+                }
                 None => break,
             }
         }
@@ -651,5 +668,19 @@ mod tests {
         let err = client.trash("abc123").await.unwrap_err();
         assert!(err.error.contains("project_number:[REDACTED]"));
         assert!(!err.error.contains("1234567890"));
+    }
+
+    #[tokio::test]
+    async fn list_ids_aborts_on_looping_next_page_token() {
+        let (base, _) = spawn_fake_gmail(|_, _| {
+            (
+                200,
+                r#"{"messages":[{"id":"a1"}],"nextPageToken":"stuck-token"}"#.into(),
+            )
+        })
+        .await;
+        let client = make_client(base);
+        let err = client.list_ids("older_than:1y").await.unwrap_err();
+        assert!(err.error.contains("berulang"));
     }
 }

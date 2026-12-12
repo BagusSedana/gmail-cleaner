@@ -107,3 +107,26 @@ test('login menolak state CSRF salah dan escape error XSS di callback HTML', asy
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test('login membatalkan callback dengan 429 jika dibanjiri request spam', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'gc-auth-flood-'));
+  const mock = await startMockTokenServer();
+  try {
+    let openedUrl;
+    const p = login(
+      { clientId: 'cid', clientSecret: 'sec' },
+      join(dir, 't.json'),
+      { tokenUrl: mock.url, timeoutMs: 5000, maxCallbackRequests: 2, openFn: (u) => { openedUrl = u; } },
+    );
+    const check = assert.rejects(p, /terlalu banyak/i);
+    await new Promise((r) => setTimeout(r, 30));
+    const redir = new URL(openedUrl).searchParams.get('redirect_uri');
+    assert.equal((await fetch(`${redir}/favicon.ico`)).status, 204);
+    assert.equal((await fetch(`${redir}/favicon.ico`)).status, 204);
+    assert.equal((await fetch(`${redir}/favicon.ico`)).status, 429);
+    await check;
+  } finally {
+    mock.server.close();
+    await rm(dir, { recursive: true, force: true });
+  }
+});

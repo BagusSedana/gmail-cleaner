@@ -97,3 +97,10 @@ test('tolak ID email tidak valid dan sensor project_number di error Gmail API', 
     return true;
   });
 });
+
+test('listIds berhenti jika nextPageToken berulang (anti infinite loop)', async () => {
+  const { fn } = fakeFetch(() => ({
+    body: { messages: [{ id: 'a1' }], nextPageToken: 'stuck-token' },
+  }));
+  await assert.rejects(createGmail(token, fn).listIds('older_than:1y'), /berulang/i);
+});

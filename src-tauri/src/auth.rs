@@ -21,6 +21,7 @@ use zeroize::Zeroizing;
 pub const SCOPE: &str = "https://www.googleapis.com/auth/gmail.modify";
 pub const TOKEN_URL: &str = "https://oauth2.googleapis.com/token";
 pub const AUTH_URL: &str = "https://accounts.google.com/o/oauth2/v2/auth";
+const MAX_CALLBACK_REQUESTS: usize = 50;
 
 #[derive(Deserialize)]
 struct TokenApiResponse {
@@ -165,8 +166,32 @@ pub async fn run_oauth_login<F>(
     client: &OAuthClient,
     token_url: &str,
     open_url: F,
+    cancel_rx: oneshot::Receiver<()>,
+    timeout: Duration,
+) -> Result<StoredToken, AppError>
+where
+    F: FnOnce(String) -> Result<(), AppError>,
+{
+    run_oauth_login_with_limit(
+        http,
+        client,
+        token_url,
+        open_url,
+        cancel_rx,
+        timeout,
+        MAX_CALLBACK_REQUESTS,
+    )
+    .await
+}
+
+pub async fn run_oauth_login_with_limit<F>(
+    http: &reqwest::Client,
+    client: &OAuthClient,
+    token_url: &str,
+    open_url: F,
     mut cancel_rx: oneshot::Receiver<()>,
     timeout: Duration,
+    max_requests: usize,
 ) -> Result<StoredToken, AppError>
 where
     F: FnOnce(String) -> Result<(), AppError>,
@@ -199,6 +224,7 @@ where
     open_url(auth_url.to_string())?;
 
     let deadline = tokio::time::Instant::now() + timeout;
+    let mut seen_requests = 0usize;
     let code = loop {
         let accepted = tokio::select! {
             res = listener.accept() => res,
@@ -214,6 +240,15 @@ where
             Ok(pair) => pair,
             Err(_) => continue,
         };
+        seen_requests += 1;
+        if seen_requests > max_requests {
+            let mut drain = [0u8; 1024];
+            let _ = tokio::time::timeout(Duration::from_millis(200), sock.read(&mut drain)).await;
+            write_http_response(&mut sock, "429 Too Many Requests", None).await;
+            return Err(AppError::bad_request(
+                "Terlalu banyak permintaan pada callback login. Coba login lagi.",
+            ));
+        }
 
         let mut buf = vec![0u8; 8192];
         let n = match tokio::time::timeout(Duration::from_secs(5), sock.read(&mut buf)).await {
@@ -673,5 +708,49 @@ mod tests {
             assert_eq!(h.await.unwrap().as_str(), "fresh-at");
         }
         assert_eq!(calls.load(Ordering::SeqCst), 1);
+    }
+
+    #[tokio::test]
+    async fn oauth_loopback_aborts_when_flooded_past_request_limit() {
+        let (token_url, _) = spawn_mock_token_server("{}".into(), Duration::ZERO).await;
+        let http = reqwest::Client::new();
+        let client = OAuthClient {
+            client_id: "cid".into(),
+            client_secret: "sec".into(),
+        };
+        let (url_tx, url_rx) = oneshot::channel::<String>();
+        let (_cancel_tx, cancel_rx) = oneshot::channel::<()>();
+
+        let login_task = tokio::spawn({
+            let http = http.clone();
+            async move {
+                run_oauth_login_with_limit(
+                    &http,
+                    &client,
+                    &token_url,
+                    |u| {
+                        let _ = url_tx.send(u);
+                        Ok(())
+                    },
+                    cancel_rx,
+                    Duration::from_secs(5),
+                    2,
+                )
+                .await
+            }
+        });
+
+        let auth_url = Url::parse(&url_rx.await.unwrap()).unwrap();
+        let redirect_uri = auth_url
+            .query_pairs()
+            .find(|(k, _)| k == "redirect_uri")
+            .unwrap()
+            .1
+            .into_owned();
+
+        assert_eq!(http.get(format!("{redirect_uri}/favicon.ico")).send().await.unwrap().status().as_u16(), 204);
+        assert_eq!(http.get(format!("{redirect_uri}/favicon.ico")).send().await.unwrap().status().as_u16(), 204);
+        assert_eq!(http.get(format!("{redirect_uri}/favicon.ico")).send().await.unwrap().status().as_u16(), 429);
+        assert!(login_task.await.unwrap().is_err());
     }
 }

@@ -121,3 +121,39 @@ test('restore nolak file log yang berisi ID email tidak valid', async () => {
   const res = await post('/api/restore', { file: 'trash-bad-ids.json' });
   assert.equal(res.status, 400);
 });
+
+test('server rate limiter blokir spam action dan percobaan token salah dengan 429', async () => {
+  const limited = await listen(
+    createApp({
+      html: '<meta content="__TOKEN__">',
+      token: TOKEN,
+      logDir,
+      getGmail: async () => gmail,
+      login: async () => {},
+      status: async () => ({ credentials: true, loggedIn: true }),
+      rateLimit: { windowMs: 60_000, readMax: 10, actionMax: 2, authFailMax: 2 },
+    }),
+    0,
+  );
+  const url = `http://127.0.0.1:${limited.address().port}`;
+  try {
+    const reqAction = () =>
+      fetch(url + '/api/preview', {
+        method: 'POST',
+        headers: { 'x-token': TOKEN, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ filters: { 'older-than': '5y' } }),
+      });
+    assert.equal((await reqAction()).status, 200);
+    assert.equal((await reqAction()).status, 200);
+    const blocked = await reqAction();
+    assert.equal(blocked.status, 429);
+    assert.ok(Number(blocked.headers.get('retry-after')) >= 1);
+
+    const badTok = () => fetch(url + '/api/status', { headers: { 'x-token': 'wrong' } });
+    assert.equal((await badTok()).status, 403);
+    assert.equal((await badTok()).status, 403);
+    assert.equal((await badTok()).status, 429);
+  } finally {
+    limited.close();
+  }
+});

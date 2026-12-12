@@ -4,9 +4,49 @@ use crate::logs::{list_logs, read_trash_log, write_trash_log, LogSummary};
 use crate::query::{build_query, Filters};
 use crate::store::SecretStore;
 use serde::Serialize;
+use std::collections::VecDeque;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+use tokio::sync::Semaphore;
+
+const MAX_CONCURRENT_PREVIEWS: usize = 2;
+const PREVIEW_RATE_LIMIT: usize = 20;
+const ACTION_RATE_LIMIT: usize = 10;
+const RATE_WINDOW: Duration = Duration::from_secs(60);
+
+pub struct RateLimiter {
+    max_hits: usize,
+    window: Duration,
+    hits: Mutex<VecDeque<Instant>>,
+}
+
+impl RateLimiter {
+    pub fn new(max_hits: usize, window: Duration) -> Self {
+        Self {
+            max_hits: max_hits.max(1),
+            window,
+            hits: Mutex::new(VecDeque::new()),
+        }
+    }
+
+    pub fn allow(&self) -> bool {
+        let now = Instant::now();
+        let mut guard = self.hits.lock().unwrap();
+        while guard
+            .front()
+            .is_some_and(|&t| now.saturating_duration_since(t) >= self.window)
+        {
+            guard.pop_front();
+        }
+        if guard.len() >= self.max_hits {
+            return false;
+        }
+        guard.push_back(now);
+        true
+    }
+}
 
 #[derive(Debug, Clone, Default, Serialize, PartialEq, Eq)]
 pub struct LoginState {
@@ -69,6 +109,9 @@ pub struct CleanerService {
     login_state: Arc<Mutex<LoginState>>,
     job: Arc<Mutex<Option<JobSnapshot>>>,
     start_lock: tokio::sync::Mutex<()>,
+    preview_sem: Semaphore,
+    preview_limiter: RateLimiter,
+    action_limiter: RateLimiter,
     next_job_id: AtomicU64,
 }
 
@@ -101,6 +144,9 @@ impl CleanerService {
             login_state: Arc::new(Mutex::new(LoginState::default())),
             job: Arc::new(Mutex::new(None)),
             start_lock: tokio::sync::Mutex::new(()),
+            preview_sem: Semaphore::new(MAX_CONCURRENT_PREVIEWS),
+            preview_limiter: RateLimiter::new(PREVIEW_RATE_LIMIT, RATE_WINDOW),
+            action_limiter: RateLimiter::new(ACTION_RATE_LIMIT, RATE_WINDOW),
             next_job_id: AtomicU64::new(1),
         }
     }
@@ -148,6 +194,14 @@ impl CleanerService {
         filters: Filters,
         show: Option<usize>,
     ) -> Result<PreviewResponse, AppError> {
+        if !self.preview_limiter.allow() {
+            return Err(AppError::conflict(
+                "Terlalu banyak permintaan preview. Tunggu sebentar lalu coba lagi.",
+            ));
+        }
+        let _preview_permit = self.preview_sem.try_acquire().map_err(|_| {
+            AppError::conflict("Terlalu banyak preview berjalan bersamaan. Tunggu sebentar.")
+        })?;
         let query = build_query(&filters)?;
         let show = show.unwrap_or(20).clamp(1, 100);
         let gmail = self.gmail_factory.build()?;
@@ -264,6 +318,11 @@ impl CleanerService {
         limit: Option<usize>,
         confirm: String,
     ) -> Result<JobResponse, AppError> {
+        if !self.action_limiter.allow() {
+            return Err(AppError::conflict(
+                "Terlalu banyak permintaan buang/restore. Tunggu sebentar lalu coba lagi.",
+            ));
+        }
         let _start_guard = self.start_lock.try_lock().map_err(|_| {
             AppError::conflict("Masih ada proses yang jalan. Tunggu selesai dulu.")
         })?;
@@ -294,6 +353,11 @@ impl CleanerService {
     }
 
     pub async fn start_restore(&self, file: String) -> Result<JobResponse, AppError> {
+        if !self.action_limiter.allow() {
+            return Err(AppError::conflict(
+                "Terlalu banyak permintaan buang/restore. Tunggu sebentar lalu coba lagi.",
+            ));
+        }
         let _start_guard = self.start_lock.try_lock().map_err(|_| {
             AppError::conflict("Masih ada proses yang jalan. Tunggu selesai dulu.")
         })?;
@@ -698,5 +762,47 @@ mod tests {
         assert_eq!(restored.status, "done");
         assert_eq!(restored.done, 2500);
         assert_eq!(*gmail.untrash_batch_sizes.lock().unwrap(), vec![1000, 1000, 500]);
+    }
+
+    #[test]
+    fn rate_limiter_blocks_excess_calls_and_recovers_after_window() {
+        let limiter = RateLimiter::new(2, Duration::from_millis(40));
+        assert!(limiter.allow());
+        assert!(limiter.allow());
+        assert!(!limiter.allow());
+        std::thread::sleep(Duration::from_millis(50));
+        assert!(limiter.allow());
+    }
+
+    #[tokio::test]
+    async fn preview_rejects_excess_concurrent_requests() {
+        let gate = Arc::new(Notify::new());
+        let mut fg = FakeGmail::new(vec!["a1"]);
+        fg.list_gate = Some(gate.clone());
+        let gmail = Arc::new(fg);
+        let (svc, _dir, _) = setup(gmail);
+        let svc = Arc::new(svc);
+
+        let f = || Filters {
+            older_than: Some("5y".into()),
+            ..Default::default()
+        };
+        let p1 = tokio::spawn({
+            let s = svc.clone();
+            async move { s.preview(f(), Some(5)).await }
+        });
+        let p2 = tokio::spawn({
+            let s = svc.clone();
+            async move { s.preview(f(), Some(5)).await }
+        });
+        tokio::time::sleep(Duration::from_millis(25)).await;
+
+        // 3rd simultaneous preview must be rejected immediately
+        let third = svc.preview(f(), Some(5)).await;
+        assert!(third.is_err());
+
+        gate.notify_waiters();
+        assert!(p1.await.unwrap().is_ok());
+        assert!(p2.await.unwrap().is_ok());
     }
 }
