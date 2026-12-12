@@ -67,7 +67,7 @@
   .title h1 { margin: 0; font-size: clamp(32px, 5vw, 48px); font-weight: 400; letter-spacing: -1.4px; line-height: 1.1; }
 
   /* Grid kartu */
-  .grid { display: grid; grid-template-columns: 340px 1fr; gap: 18px; align-items: start; }
+  .grid { display: grid; grid-template-columns: 300px minmax(0, 1fr) 340px; gap: 18px; align-items: start; }
   .col { display: grid; gap: 18px; min-width: 0; }
   .duo { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
   @media (max-width: 1180px) { .grid { grid-template-columns: 1fr; } }
@@ -184,6 +184,47 @@
   .log-bar { grid-column: 1; height: 10px; border-radius: 999px; background: var(--soft); overflow: hidden; }
   .log-bar div { height: 100%; border-radius: 999px; background: var(--violet); }
   .log .btn { grid-row: 1 / span 2; grid-column: 2; }
+
+  /* Desktop: semua muat satu layar, tiap kolom scroll di dalam kartunya sendiri */
+  @media (min-width: 1180px) and (min-height: 680px) {
+    .app { height: 100vh; overflow: hidden; }
+    .content { height: 100vh; display: flex; flex-direction: column; padding-top: 18px; padding-bottom: 18px; }
+    .title { margin: 12px 0 14px; }
+    .title h1 { font-size: 38px; }
+    .grid { flex: 1; min-height: 0; grid-template-columns: 300px minmax(0, 1fr) 340px; align-items: stretch; }
+    .grid > * { min-height: 0; }
+    #filterCard { overflow-y: auto; scrollbar-width: thin; }
+    #previewBtn { position: sticky; bottom: 0; z-index: 2; box-shadow: 0 -14px 18px 6px var(--card); }
+    .col { display: flex; flex-direction: column; }
+    .duo { flex: none; }
+    .duo .card { padding: 20px; }
+    .big { font-size: 46px; }
+    .stat-row { flex-wrap: nowrap; margin-top: 14px; }
+    .stat { min-width: 0; padding: 10px 12px; }
+    .donut { width: 116px; height: 116px; }
+    .donut::after { inset: 24px; }
+    .legend { margin-top: 10px; }
+    #previewPanel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+    #previewResult { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+    #previewResult > code.q, #previewResult > .note, #previewPanel > .card-head { flex: none; }
+    .table-wrap { flex: 1; min-height: 180px; max-height: none; }
+    .col { overflow-y: auto; scrollbar-width: thin; border-radius: var(--r-xl); }
+    .side #trashPanel { flex: none; }
+    .side #riwayat { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+    .lock .ghost, .lock .typed, .lock input { font-size: 40px; padding: 12px 16px; }
+    .limit { font-size: 13.5px; margin-bottom: 14px; }
+  }
+
+  @media (min-width: 1180px) and (min-height: 680px) and (max-height: 820px) {
+    .title { margin: 8px 0 10px; }
+    .title p { display: none; }
+    .title h1 { font-size: 30px; }
+    .duo .card { padding: 16px 18px; }
+    .card-head { margin-bottom: 10px; }
+    .big { font-size: 38px; }
+    .donut { width: 96px; height: 96px; }
+    .donut::after { inset: 20px; }
+  }
 
   .error { display: flex; gap: 10px; margin-top: 14px; padding: 12px 14px; border-radius: 14px; background: #fdecec; color: #991b1b; font-size: 14px; }
   [hidden] { display: none !important; }
@@ -308,7 +349,7 @@
         </div>
       </section>
 
-      <!-- Kolom kanan -->
+      <!-- Kolom tengah: ringkasan & preview -->
       <div class="col">
         <div class="duo">
           <section class="card">
@@ -345,7 +386,10 @@
           </div>
           <div class="error" id="previewError" role="alert" hidden></div>
         </section>
+      </div>
 
+      <!-- Kolom kanan: aksi & riwayat -->
+      <div class="col side">
         <section class="card" id="trashPanel" hidden>
           <div class="card-head"><h2>Buang ke Trash</h2></div>
           <p class="lead">Masih bisa dibalikin dari Riwayat selama 30 hari. Setelah itu Gmail menghapusnya otomatis.</p>
@@ -648,7 +692,11 @@ const railLinks = [...document.querySelectorAll('.rail a[href^="#"]')];
 const io = new IntersectionObserver((entries) => {
   for (const e of entries) if (e.isIntersecting) railLinks.forEach((a) => a.classList.toggle('active', a.getAttribute('href') === '#' + e.target.id));
 }, { rootMargin: '-40% 0px -55% 0px' });
-railLinks.forEach((a) => { const el = document.querySelector(a.getAttribute('href')); if (el) io.observe(el); });
+railLinks.forEach((a) => {
+  const el = document.querySelector(a.getAttribute('href'));
+  if (el) io.observe(el);
+  a.addEventListener('click', () => railLinks.forEach((x) => x.classList.toggle('active', x === a)));
+});
 
 refreshStatus().catch((err) => { $('status').textContent = err.message; });
 loadLogs();
