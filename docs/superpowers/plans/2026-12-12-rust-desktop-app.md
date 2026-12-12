@@ -1,8 +1,8 @@
-# gmail-cleaner Rust Desktop App Implementation Plan
+﻿# gmail-cleaner Rust Desktop App Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Build a standalone, hardened Tauri v2 + pure Rust desktop application inside `e:\Projects\gmail-cleaner` that matches `assets/ui-desktop.png` pixel-for-pixel, stores OAuth credentials/tokens in Windows Credential Manager, and keeps the existing Node.js CLI and all 18 Node tests intact.
+**Goal:** Build a standalone, hardened Tauri v2 + pure Rust desktop application inside `<repo-root>` that matches `assets/ui-desktop.png` pixel-for-pixel, stores OAuth credentials/tokens in Windows Credential Manager, and keeps the existing Node.js CLI and all 18 Node tests intact.
 
 **Architecture:** `src-tauri/` hosts a Tauri v2 desktop shell embedding `../ui/index.html` directly (zero npm build pipeline, no persistent local HTTP server). All business logic (`query`, `store`, `auth`, `gmail`, `logs`, `jobs`, `commands`) is written in pure async Rust behind testable traits (`SecretStore`, `GmailApi`) and exposed over Tauri IPC with strict Capabilities ACL, strict CSP (`connect-src 'self'`), and hardened release settings (`LTO`, `strip`, `panic = "abort"`, DevTools disabled in release). `ui/index.html` gains a thin dual-mode transport adapter so it works identically in both Tauri desktop mode and `node cli.js ui`.
 
@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- **Toolchain invocation on this Windows host:** Always prepend `C:\Users\Administrator\.rustup\toolchains\stable-x86_64-pc-windows-msvc\bin` to `PATH` before invoking `cargo`/`rustc` (avoids `rustup` shim hangs in non-interactive PowerShell). Run Node tests via `node --test` (not `npm test`, since PowerShell blocks `npm.ps1`).
+- **Toolchain invocation on this Windows host:** Always prepend `%USERPROFILE%\.rustup\toolchains\stable-x86_64-pc-windows-msvc\bin` to `PATH` before invoking `cargo`/`rustc` (avoids `rustup` shim hangs in non-interactive PowerShell). Run Node tests via `node --test` (not `npm test`, since PowerShell blocks `npm.ps1`).
 - **Zero npm dependencies added to root `package.json`:** `tauri.conf.json` uses `frontendDist: "../ui"` and `withGlobalTauri: true` with no bundler.
 - **Exact UI parity with `assets/ui-desktop.png`:** Initial window is `1440 × 860` (clamped at startup to active monitor work area), `minWidth: 900`, `minHeight: 620`. Connected top-right header remains visually identical to `assets/ui-desktop.png` (`Tersambung ke Gmail` + `Login ulang`).
 - **Security & Gmail safety invariants:** Scope hardcoded to `https://www.googleapis.com/auth/gmail.modify` (never permanent delete); `-is:starred -is:important` always appended; at least one filter required; count re-verified in Rust before trashing; restore log written before trashing; no persistent local HTTP server for app UI; no secrets returned over IPC or logged; release profile uses `opt-level = 3`, `lto = "fat"`, `codegen-units = 1`, `strip = true`, `panic = "abort"` and omits `devtools`.
@@ -174,7 +174,7 @@
 
   Run:
   ```powershell
-  $env:PATH = "C:\Users\Administrator\.rustup\toolchains\stable-x86_64-pc-windows-msvc\bin;$env:PATH"; Set-Location 'e:\Projects\gmail-cleaner\src-tauri'; cargo test query
+  $env:PATH = "%USERPROFILE%\.rustup\toolchains\stable-x86_64-pc-windows-msvc\bin;$env:PATH"; Set-Location 'src-tauri'; cargo test query
   ```
   Expected: Compiles and all 5 `query::tests::*` fail on `"todo"`.
 
@@ -186,14 +186,14 @@
 
   Run:
   ```powershell
-  $env:PATH = "C:\Users\Administrator\.rustup\toolchains\stable-x86_64-pc-windows-msvc\bin;$env:PATH"; Set-Location 'e:\Projects\gmail-cleaner\src-tauri'; cargo test query
+  $env:PATH = "%USERPROFILE%\.rustup\toolchains\stable-x86_64-pc-windows-msvc\bin;$env:PATH"; Set-Location 'src-tauri'; cargo test query
   ```
   Expected: `5 passed; 0 failed`.
 
 - [ ] **Step 6: Commit Task 1**
 
   ```powershell
-  Set-Location 'e:\Projects\gmail-cleaner'; git add .gitignore docs/superpowers/specs/2026-12-12-rust-desktop-app-design.md docs/superpowers/plans/2026-12-12-rust-desktop-app.md src-tauri/; git commit -m "feat(desktop): scaffold Tauri v2 app, security config, and query module"
+  Set-Location '<repo-root>'; git add .gitignore docs/superpowers/specs/2026-12-12-rust-desktop-app-design.md docs/superpowers/plans/2026-12-12-rust-desktop-app.md src-tauri/; git commit -m "feat(desktop): scaffold Tauri v2 app, security config, and query module"
   ```
 
 ---
@@ -246,7 +246,7 @@
 
   Run:
   ```powershell
-  $env:PATH = "C:\Users\Administrator\.rustup\toolchains\stable-x86_64-pc-windows-msvc\bin;$env:PATH"; Set-Location 'e:\Projects\gmail-cleaner\src-tauri'; cargo test --lib store auth
+  $env:PATH = "%USERPROFILE%\.rustup\toolchains\stable-x86_64-pc-windows-msvc\bin;$env:PATH"; Set-Location 'src-tauri'; cargo test --lib store auth
   ```
   Expected: FAIL on stub implementations.
 
@@ -262,14 +262,14 @@
 
   Run:
   ```powershell
-  $env:PATH = "C:\Users\Administrator\.rustup\toolchains\stable-x86_64-pc-windows-msvc\bin;$env:PATH"; Set-Location 'e:\Projects\gmail-cleaner\src-tauri'; cargo test
+  $env:PATH = "%USERPROFILE%\.rustup\toolchains\stable-x86_64-pc-windows-msvc\bin;$env:PATH"; Set-Location 'src-tauri'; cargo test
   ```
   Expected: All `query`, `store`, and `auth` tests pass.
 
 - [ ] **Step 5: Commit Task 2**
 
   ```powershell
-  Set-Location 'e:\Projects\gmail-cleaner'; git add src-tauri/src/store.rs src-tauri/src/auth.rs src-tauri/src/lib.rs; git commit -m "feat(desktop): add Windows Credential Manager store and hardened OAuth module"
+  Set-Location '<repo-root>'; git add src-tauri/src/store.rs src-tauri/src/auth.rs src-tauri/src/lib.rs; git commit -m "feat(desktop): add Windows Credential Manager store and hardened OAuth module"
   ```
 
 ---
@@ -307,7 +307,7 @@
 
   Run:
   ```powershell
-  $env:PATH = "C:\Users\Administrator\.rustup\toolchains\stable-x86_64-pc-windows-msvc\bin;$env:PATH"; Set-Location 'e:\Projects\gmail-cleaner\src-tauri'; cargo test gmail
+  $env:PATH = "%USERPROFILE%\.rustup\toolchains\stable-x86_64-pc-windows-msvc\bin;$env:PATH"; Set-Location 'src-tauri'; cargo test gmail
   ```
   Expected: FAIL on stub implementation.
 
@@ -321,14 +321,14 @@
 
   Run:
   ```powershell
-  $env:PATH = "C:\Users\Administrator\.rustup\toolchains\stable-x86_64-pc-windows-msvc\bin;$env:PATH"; Set-Location 'e:\Projects\gmail-cleaner\src-tauri'; cargo test gmail
+  $env:PATH = "%USERPROFILE%\.rustup\toolchains\stable-x86_64-pc-windows-msvc\bin;$env:PATH"; Set-Location 'src-tauri'; cargo test gmail
   ```
   Expected: All 6 `gmail::tests::*` pass.
 
 - [ ] **Step 5: Commit Task 3**
 
   ```powershell
-  Set-Location 'e:\Projects\gmail-cleaner'; git add src-tauri/src/gmail.rs src-tauri/src/lib.rs; git commit -m "feat(desktop): add async Gmail API client with retry backoff and concurrency limit"
+  Set-Location '<repo-root>'; git add src-tauri/src/gmail.rs src-tauri/src/lib.rs; git commit -m "feat(desktop): add async Gmail API client with retry backoff and concurrency limit"
   ```
 
 ---
@@ -383,7 +383,7 @@
 
   Run:
   ```powershell
-  $env:PATH = "C:\Users\Administrator\.rustup\toolchains\stable-x86_64-pc-windows-msvc\bin;$env:PATH"; Set-Location 'e:\Projects\gmail-cleaner\src-tauri'; cargo test logs jobs
+  $env:PATH = "%USERPROFILE%\.rustup\toolchains\stable-x86_64-pc-windows-msvc\bin;$env:PATH"; Set-Location 'src-tauri'; cargo test logs jobs
   ```
   Expected: FAIL on stub implementations.
 
@@ -396,14 +396,14 @@
 
   Run:
   ```powershell
-  $env:PATH = "C:\Users\Administrator\.rustup\toolchains\stable-x86_64-pc-windows-msvc\bin;$env:PATH"; Set-Location 'e:\Projects\gmail-cleaner\src-tauri'; cargo test
+  $env:PATH = "%USERPROFILE%\.rustup\toolchains\stable-x86_64-pc-windows-msvc\bin;$env:PATH"; Set-Location 'src-tauri'; cargo test
   ```
   Expected: All `query`, `store`, `auth`, `gmail`, `logs`, and `jobs` tests pass.
 
 - [ ] **Step 5: Commit Task 4**
 
   ```powershell
-  Set-Location 'e:\Projects\gmail-cleaner'; git add src-tauri/src/logs.rs src-tauri/src/jobs.rs src-tauri/src/lib.rs; git commit -m "feat(desktop): add safe restore log manager and background job engine"
+  Set-Location '<repo-root>'; git add src-tauri/src/logs.rs src-tauri/src/jobs.rs src-tauri/src/lib.rs; git commit -m "feat(desktop): add safe restore log manager and background job engine"
   ```
 
 ---
@@ -445,7 +445,7 @@
 
   Run:
   ```powershell
-  $env:PATH = "C:\Users\Administrator\.rustup\toolchains\stable-x86_64-pc-windows-msvc\bin;$env:PATH"; Set-Location 'e:\Projects\gmail-cleaner\src-tauri'; cargo test commands
+  $env:PATH = "%USERPROFILE%\.rustup\toolchains\stable-x86_64-pc-windows-msvc\bin;$env:PATH"; Set-Location 'src-tauri'; cargo test commands
   ```
   Expected: FAIL on missing implementations.
 
@@ -472,14 +472,14 @@
 
   Run:
   ```powershell
-  $env:PATH = "C:\Users\Administrator\.rustup\toolchains\stable-x86_64-pc-windows-msvc\bin;$env:PATH"; Set-Location 'e:\Projects\gmail-cleaner\src-tauri'; cargo test; cargo check
+  $env:PATH = "%USERPROFILE%\.rustup\toolchains\stable-x86_64-pc-windows-msvc\bin;$env:PATH"; Set-Location 'src-tauri'; cargo test; cargo check
   ```
   Expected: All Rust tests pass and `cargo check` exits 0 with zero errors.
 
 - [ ] **Step 5: Commit Task 5**
 
   ```powershell
-  Set-Location 'e:\Projects\gmail-cleaner'; git add src-tauri/src/commands.rs src-tauri/src/lib.rs src-tauri/src/main.rs; git commit -m "feat(desktop): wire Tauri IPC commands, single-instance, monitor clamp, and close guard"
+  Set-Location '<repo-root>'; git add src-tauri/src/commands.rs src-tauri/src/lib.rs src-tauri/src/main.rs; git commit -m "feat(desktop): wire Tauri IPC commands, single-instance, monitor clamp, and close guard"
   ```
 
 ---
@@ -497,7 +497,7 @@
 
   Run:
   ```powershell
-  Set-Location 'e:\Projects\gmail-cleaner'; node --test
+  Set-Location '<repo-root>'; node --test
   ```
   Expected: `pass 18`, `fail 0`.
 
@@ -530,14 +530,14 @@
 
   Run:
   ```powershell
-  Set-Location 'e:\Projects\gmail-cleaner'; node --test; $env:PATH = "C:\Users\Administrator\.rustup\toolchains\stable-x86_64-pc-windows-msvc\bin;$env:PATH"; Set-Location 'e:\Projects\gmail-cleaner\src-tauri'; cargo test
+  Set-Location '<repo-root>'; node --test; $env:PATH = "%USERPROFILE%\.rustup\toolchains\stable-x86_64-pc-windows-msvc\bin;$env:PATH"; Set-Location 'src-tauri'; cargo test
   ```
   Expected: `node --test` reports `pass 18, fail 0`, and `cargo test` reports all Rust tests pass.
 
 - [ ] **Step 4: Commit Task 6**
 
   ```powershell
-  Set-Location 'e:\Projects\gmail-cleaner'; git add ui/index.html; git commit -m "feat(ui): add dual-mode Tauri IPC adapter preserving Node web UI"
+  Set-Location '<repo-root>'; git add ui/index.html; git commit -m "feat(ui): add dual-mode Tauri IPC adapter preserving Node web UI"
   ```
 
 ---
@@ -562,15 +562,15 @@
 
   Run:
   ```powershell
-  $env:PATH = "C:\Users\Administrator\.rustup\toolchains\stable-x86_64-pc-windows-msvc\bin;$env:PATH"; Set-Location 'e:\Projects\gmail-cleaner\src-tauri'; cargo build --release
+  $env:PATH = "%USERPROFILE%\.rustup\toolchains\stable-x86_64-pc-windows-msvc\bin;$env:PATH"; Set-Location 'src-tauri'; cargo build --release
   ```
-  Expected: Exits 0 and produces `e:\Projects\gmail-cleaner\src-tauri\target\release\gmail-cleaner.exe`.
-  Then optionally build Windows installer bundle via `npx --yes @tauri-apps/cli@2 build` (from `e:\Projects\gmail-cleaner`) to produce NSIS `.exe` / `.msi` installer without adding any npm dependency to `package.json`.
+  Expected: Exits 0 and produces `src-tauri/target/release/gmail-cleaner.exe`.
+  Then optionally build Windows installer bundle via `npx --yes @tauri-apps/cli@2 build` (from `<repo-root>`) to produce NSIS `.exe` / `.msi` installer without adding any npm dependency to `package.json`.
 
 - [ ] **Step 3: Run full automated test suites & desktop runtime smoke test**
 
   1. Run `node --test` (expect 18/18 pass) and `cargo test` (expect 100% pass).
-  2. Launch `e:\Projects\gmail-cleaner\src-tauri\target\release\gmail-cleaner.exe` briefly and verify:
+  2. Launch `src-tauri/target/release/gmail-cleaner.exe` briefly and verify:
      - Process starts and stays alive cleanly (no panic/crash).
      - `Get-NetTCPConnection -OwningProcess <pid>` shows zero listening TCP sockets (confirming no persistent local HTTP server is opened).
      - Visually verify the rendered app window (or confirm it opens ready for the user).
@@ -580,6 +580,6 @@
 
   Run:
   ```powershell
-  Set-Location 'e:\Projects\gmail-cleaner'; git add README.md; git commit -m "docs: tambah panduan aplikasi desktop Rust (Tauri v2)"; git status; git log -n 8 --oneline
+  Set-Location '<repo-root>'; git add README.md; git commit -m "docs: tambah panduan aplikasi desktop Rust (Tauri v2)"; git status; git log -n 8 --oneline
   ```
   Verify zero secrets (`credentials.json`, `token.json`, `logs/`) and zero build artifacts (`src-tauri/target`) are staged/tracked, then push to `origin/main` (`git push origin main`) and confirm remote updated cleanly.

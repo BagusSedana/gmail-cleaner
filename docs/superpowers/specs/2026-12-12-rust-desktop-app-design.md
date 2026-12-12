@@ -1,7 +1,7 @@
-# Design Spec: gmail-cleaner Rust Desktop App (Tauri v2)
+﻿# Design Spec: gmail-cleaner Rust Desktop App (Tauri v2)
 
 **Date:** 2026-12-12  
-**Repository:** `e:\Projects\gmail-cleaner` (`https://github.com/BagusSedana/gmail-cleaner.git`)  
+**Repository:** `<repo-root>` (`https://github.com/BagusSedana/gmail-cleaner.git`)  
 **Status:** Ready for user approval (builder check complete)
 
 ---
@@ -30,7 +30,7 @@ The user wants `gmail-cleaner` packaged as a **standalone, fast, modern Rust des
    - **All safety invariants enforced in Rust:** `-is:starred -is:important` protection always appended, minimum one filter required, scope locked to `gmail.modify` (cannot permanently delete), server/Rust-side count re-verification on trash confirmation, strict log filename validation against path traversal, and OAuth `state` CSRF validation + timeout on the temporary login callback server.
    - **Release build hardening:** `LTO`, `strip`, `panic = "abort"`, DevTools disabled in release builds, embedded compressed frontend assets (no loose `.html` files in install dir), strict CSP (`connect-src 'self'`, blocking all external origins), and single-instance enforcement.
 4. **Single-Repo Harmony:**
-   - Lives in `e:\Projects\gmail-cleaner` alongside the existing Node.js CLI (`cli.js`, `lib/`, `test/`).
+   - Lives in `<repo-root>` alongside the existing Node.js CLI (`cli.js`, `lib/`, `test/`).
    - Shares `ui/index.html` as the single source of truth so visual changes stay synchronized and all 18 existing Node tests (`node --test`) continue passing.
    - Zero npm dependencies introduced to the root project.
    - Push to `origin/main` only after build, tests, and runtime behavior are verified normal.
@@ -53,7 +53,7 @@ The user wants `gmail-cleaner` packaged as a **standalone, fast, modern Rust des
 
 ## 3. Constraints
 
-- **Platform & Toolchain:** Windows (x86_64 MSVC), Rust `1.100.1` / Cargo `1.100.1` installed at `C:\Users\Administrator\.rustup\toolchains\stable-x86_64-pc-windows-msvc\bin` (note: calling toolchain binaries directly via `PATH` avoids `rustup` proxy hangs in non-interactive shells). PowerShell execution policy blocks `.ps1` shims (`npm.ps1`), so run `node --test`, `cargo`, etc. directly.
+- **Platform & Toolchain:** Windows (x86_64 MSVC), Rust `1.100.1` / Cargo `1.100.1` installed at `%USERPROFILE%\.rustup\toolchains\stable-x86_64-pc-windows-msvc\bin` (note: calling toolchain binaries directly via `PATH` avoids `rustup` proxy hangs in non-interactive shells). PowerShell execution policy blocks `.ps1` shims (`npm.ps1`), so run `node --test`, `cargo`, etc. directly.
 - **No Frontend Build Pipeline Required:** `ui/index.html` is plain HTML/CSS/JS with zero dependencies. Tauri v2 must consume `../ui` directly (`frontendDist: "../ui"`, `withGlobalTauri: true`) without requiring Vite, Webpack, or `npm install`.
 - **Windows Credential Manager Blob Limit (~2,560 bytes):** Do not store the entire raw `credentials.json` or oversized payloads in a single Windows Credential entry. Store compact JSON containing only required fields:
   - `oauth_client`: `{"client_id":"...","client_secret":"..."}` (~180 bytes)
@@ -79,7 +79,7 @@ The user wants `gmail-cleaner` packaged as a **standalone, fast, modern Rust des
 1. **Architecture:** Tauri v2 (latest 2.x) + Pure Rust backend + release hardening (`LTO`, `strip`, DevTools disabled in release, strict CSP, no persistent local HTTP port).
 2. **Visual Design:** Identical to `assets/ui-desktop.png`, powered by the shared `ui/index.html`.
 3. **Credential & Token Storage:** Windows Credential Manager (`keyring`), with in-app native file picker to import `credentials.json`.
-4. **Repository Layout:** Single repository at `e:\Projects\gmail-cleaner`, keeping the existing Node CLI working.
+4. **Repository Layout:** Single repository at `<repo-root>`, keeping the existing Node CLI working.
 5. **Git Publishing:** Upload/push to user's GitHub (`BagusSedana/gmail-cleaner`) once built, tested, and verified normal.
 
 ---
@@ -89,7 +89,7 @@ The user wants `gmail-cleaner` packaged as a **standalone, fast, modern Rust des
 ### 6.1 Repository Structure
 
 ```text
-e:\Projects\gmail-cleaner\
+gmail-cleaner/
 ├── cli.js                    # Existing Node CLI (unchanged)
 ├── lib\                      # Existing Node modules (unchanged)
 ├── test\                     # Existing 18 Node tests (must stay 18/18 passing)
