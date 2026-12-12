@@ -139,41 +139,74 @@ Tools ini pakai **OAuth app milik kamu sendiri**, jadi data email nggak lewat se
 
 1. Buka https://console.cloud.google.com/ → login pakai akun Gmail yang mau dibersihin.
 2. Klik pilihan project di atas → **New Project** → kasih nama bebas (misal `gmail-cleaner`) → **Create**.
+
+<p align="center">
+  <img src="assets/setup-1-project.png" alt="Membuat New Project gmail-cleaner di Google Cloud Console" width="85%">
+</p>
 </details>
 
 <details>
 <summary><b>2. Aktifin Gmail API</b></summary>
 
-Buka **APIs & Services → Library** → cari **Gmail API** → **Enable**.
+Pastikan project `gmail-cleaner` terpilih di bagian atas, lalu buka **APIs & Services → Library** → cari **Gmail API** → klik **Enable**.
+
+<p align="center">
+  <img src="assets/setup-2-gmail-api.png" alt="Mengaktifkan Gmail API di Google Cloud Console" width="85%">
+</p>
 </details>
 
 <details>
-<summary><b>3. Atur layar izin (OAuth consent screen)</b></summary>
+<summary><b>3. Atur layar izin (Google Auth Platform / OAuth consent screen)</b></summary>
 
-1. **APIs & Services → OAuth consent screen** (di versi baru namanya **Google Auth Platform**) → **Get started**.
-2. Isi nama app (bebas) + email kamu. Audience: **External**.
-3. Di bagian **Audience / Test users** → **Add users** → masukin **alamat Gmail kamu sendiri**.
-   App-nya biarin di status **Testing**, nggak usah di-publish.
+1. Buka **Google Auth Platform** (sebelumnya **APIs & Services → OAuth consent screen**) → **Get started**.
+2. Isi nama app (`gmail-cleaner`) + email kamu. Pada bagian **Audience**, pilih **External** → isi **Contact Information** → **Finish / Create**.
+
+<p align="center">
+  <img src="assets/setup-3-audience.png" alt="Memilih Audience External di Google Auth Platform" width="85%">
+</p>
+
+3. Masuk menu **Audience** → di bagian **Test users**, klik **+ Add users** → masukkan **alamat Gmail kamu sendiri** → **Save**.
+   Biarkan **Publishing status** tetap di **Testing**, nggak usah di-publish.
+
+<p align="center">
+  <img src="assets/setup-4-test-users.png" alt="Menambahkan email sendiri di bagian Test users dengan status Testing" width="85%">
+</p>
 </details>
 
 <details>
-<summary><b>4. Bikin OAuth client</b></summary>
+<summary><b>4. Bikin OAuth client & Download JSON</b></summary>
 
-1. **APIs & Services → Credentials** (atau **Clients**) → **Create credentials → OAuth client ID**.
-2. Application type: **Desktop app** → **Create**.
-3. **Download JSON** → ganti nama jadi `credentials.json` → taruh di folder ini (sebelah `cli.js`).
+1. Masuk menu **Clients** (atau **APIs & Services → Credentials**) → **+ Create client** (**Create credentials → OAuth client ID**).
+2. Pada **Application type**, pilih **Desktop app** → beri nama bebas (misal `gmail-cleaner desktop`) → klik **Create**.
+
+<p align="center">
+  <img src="assets/setup-5-client.png" alt="Membuat OAuth client ID bertipe Desktop app" width="85%">
+</p>
+
+3. Pada popup **OAuth client created**, klik **Download JSON** *(simpan file `client_secret_....json` ini dan jangan pernah dibagikan)*.
+
+<p align="center">
+  <img src="assets/setup-6-download.png" alt="Klik Download JSON pada popup OAuth client created" width="85%">
+</p>
+
+4. **Pasang ke gmail-cleaner:**
+   - **Aplikasi Desktop (Rust):** buka `gmail-cleaner.exe` → klik tombol **Pilih `credentials.json`** di pojok kanan atas → pilih file `client_secret_....json` tadi *(tidak perlu di-rename — otomatis tersimpan aman di Windows Credential Manager)*.
+   - **Versi Node.js / CLI:** rename file hasil download jadi `credentials.json`, lalu taruh di folder project (sebelah `cli.js`).
 </details>
 
 <details>
-<summary><b>5. Login</b></summary>
+<summary><b>5. Login Google</b></summary>
 
-```powershell
-node cli.js login
-```
-Browser kebuka → pilih akun → bakal ada peringatan **"Google hasn't verified this app"**. Itu wajar karena app-nya punya kamu sendiri: klik **Continue** → centang izin → **Continue**. Kalau sukses, muncul file `token.json`.
+- **Aplikasi Desktop / Web UI:** klik **Login Google** di pojok kanan atas.
+- **CLI terminal:** jalankan:
+  ```powershell
+  node cli.js login
+  ```
+
+Browser kebuka → pilih akun Gmail kamu → bakal ada peringatan **"Google hasn't verified this app"**. Itu wajar karena app OAuth-nya buatan kamu sendiri: klik **Continue** → centang izin Gmail → **Continue**. Kalau sukses, status berubah hijau **Tersambung ke Gmail** (di versi Node muncul file `token.json`, di aplikasi desktop token tersimpan di Windows Credential Manager).
 
 > [!NOTE]
-> Selama app di status Testing, login berlaku ±7 hari. Kalau muncul "Sesi habis", tinggal `node cli.js login` lagi.
+> Selama app di status Testing, login berlaku ±7 hari. Kalau muncul "Sesi habis", tinggal klik **Login ulang** (atau jalankan `node cli.js login` lagi).
 </details>
 
 ## 🧹 Cara pakai
