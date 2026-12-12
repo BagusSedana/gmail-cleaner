@@ -1,0 +1,5 @@
+# Hardening kompilasi Windows MSVC (Control Flow Guard).
+# Path remapping saat release build dijalankan lewat scripts/build-release.ps1
+# agar tidak ada username/path mesin lokal yang tertulis di repo maupun binary.
+[target.'cfg(all(target_os = "windows", target_env = "msvc"))']
+rustflags = ["-C", "control-flow-guard=yes"]

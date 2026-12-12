@@ -17,7 +17,12 @@
         "minWidth": 900,
         "minHeight": 620,
         "center": true,
-        "resizable": true
+        "resizable": true,
+        "devtools": false,
+        "dragDropEnabled": false,
+        "browserExtensionsEnabled": false,
+        "browserAcceleratorKeys": false,
+        "incognito": true
       }
     ],
     "security": {

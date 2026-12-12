@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 pub mod auth;
 pub mod commands;
 pub mod error;
@@ -55,6 +57,9 @@ pub fn run() {
             let log_dir = app.path().app_data_dir()?.join("logs");
             let http = reqwest::Client::builder()
                 .https_only(true)
+                .min_tls_version(reqwest::tls::Version::TLS_1_2)
+                .redirect(reqwest::redirect::Policy::none())
+                .connect_timeout(Duration::from_secs(15))
                 .timeout(Duration::from_secs(30))
                 .build()?;
 

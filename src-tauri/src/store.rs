@@ -2,13 +2,14 @@ use crate::error::AppError;
 use serde::{Deserialize, Serialize};
 use std::fmt;
 use std::sync::Mutex;
+use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
 
 pub const SERVICE_NAME: &str = "com.bagussedana.gmail-cleaner";
 const CLIENT_KEY: &str = "oauth_client";
 const TOKEN_KEY: &str = "oauth_token";
 const MAX_CRED_BLOB_BYTES: usize = 2560;
 
-#[derive(Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Serialize, Deserialize, PartialEq, Eq, Zeroize, ZeroizeOnDrop)]
 pub struct OAuthClient {
     pub client_id: String,
     pub client_secret: String,
@@ -23,7 +24,7 @@ impl fmt::Debug for OAuthClient {
     }
 }
 
-#[derive(Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Serialize, Deserialize, PartialEq, Eq, Zeroize, ZeroizeOnDrop)]
 pub struct StoredToken {
     pub access_token: String,
     pub refresh_token: Option<String>,
@@ -55,9 +56,11 @@ pub trait SecretStore: Send + Sync {
 pub struct KeyringSecretStore;
 
 impl KeyringSecretStore {
-    pub fn encode_secret_blob<T: Serialize>(value: &T) -> Result<Vec<u8>, AppError> {
-        let bytes = serde_json::to_vec(value)
-            .map_err(|_| AppError::internal("Gagal menyiapkan data kredensial."))?;
+    pub fn encode_secret_blob<T: Serialize>(value: &T) -> Result<Zeroizing<Vec<u8>>, AppError> {
+        let bytes = Zeroizing::new(
+            serde_json::to_vec(value)
+                .map_err(|_| AppError::internal("Gagal menyiapkan data kredensial."))?,
+        );
         if bytes.len() > MAX_CRED_BLOB_BYTES {
             return Err(AppError::bad_request(
                 "Data kredensial melebihi batas ukuran Windows Credential Manager (2560 byte).",
@@ -79,7 +82,10 @@ impl KeyringSecretStore {
     fn load_json<T: for<'de> Deserialize<'de>>(key: &str) -> Result<Option<T>, AppError> {
         let entry = Self::entry(key)?;
         match entry.get_secret() {
-            Ok(bytes) => Self::decode_secret_blob(&bytes).map(Some),
+            Ok(bytes) => {
+                let guarded = Zeroizing::new(bytes);
+                Self::decode_secret_blob(&guarded).map(Some)
+            }
             Err(keyring::Error::NoEntry) => Ok(None),
             Err(_) => Err(AppError::internal(
                 "Gagal membaca kredensial dari Windows Credential Manager.",

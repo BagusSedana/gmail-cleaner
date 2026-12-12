@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { buildQuery } from './lib/query.js';
-import { BATCH_SIZE, createGmail, mapLimit } from './lib/gmail.js';
+import { BATCH_SIZE, createGmail, isValidMessageId, mapLimit } from './lib/gmail.js';
 import { loadClient, login, tokenProvider, openBrowser } from './lib/auth.js';
 import { createApp, listen } from './lib/server.js';
 
@@ -101,7 +101,7 @@ async function cmdTrash(values) {
   // Simpan daftar ID dulu, biar bisa di-restore kalau nyesel.
   await mkdir(LOG_DIR, { recursive: true });
   const logFile = join(LOG_DIR, `trash-${new Date().toISOString().replace(/[:.]/g, '-')}.json`);
-  await writeFile(logFile, JSON.stringify({ query: q, ids }, null, 2));
+  await writeFile(logFile, JSON.stringify({ query: q, ids }, null, 2), { mode: 0o600 });
 
   let done = 0;
   for (let i = 0; i < ids.length; i += BATCH_SIZE) {
@@ -116,7 +116,11 @@ async function cmdTrash(values) {
 
 async function cmdRestore(file) {
   if (!file) throw new Error('Kasih file log-nya, contoh: node cli.js restore logs/trash-....json');
-  const { ids } = JSON.parse(await readFile(file, 'utf8'));
+  const parsed = JSON.parse(await readFile(file, 'utf8'));
+  const ids = parsed?.ids;
+  if (!Array.isArray(ids) || ids.length === 0 || !ids.every(isValidMessageId)) {
+    throw new Error('Isi file log restore tidak valid.');
+  }
   const gmail = await gmailClient();
   let done = 0;
   for (let i = 0; i < ids.length; i += BATCH_SIZE) {

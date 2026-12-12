@@ -10,7 +10,7 @@ Preview dulu, buang ke Trash, bisa di-restore. Pakai Gmail API resmi, tanpa kasi
 [![Node.js](https://img.shields.io/badge/node-%E2%89%A520-339933?style=for-the-badge&logo=nodedotjs&logoColor=white)](https://nodejs.org)
 [![Dependencies](https://img.shields.io/badge/dependencies-0-2ea44f?style=for-the-badge)](package.json)
 [![License](https://img.shields.io/badge/license-MIT-blue?style=for-the-badge)](LICENSE)
-[![Tests](https://img.shields.io/badge/tests-18%20passing-f59e0b?style=for-the-badge)](test)
+[![Tests](https://img.shields.io/badge/tests-76%20passing-f59e0b?style=for-the-badge)](test)
 [![Stars](https://img.shields.io/github/stars/BagusSedana/gmail-cleaner?style=for-the-badge&logo=github&color=f43f5e)](https://github.com/BagusSedana/gmail-cleaner/stargazers)
 
 [![Windows](https://img.shields.io/badge/Windows-0078D6?style=flat-square&logo=windows&logoColor=white)](#-mulai-cepat)
@@ -94,6 +94,10 @@ cd gmail-cleaner
 Mau jalanin langsung sebagai aplikasi desktop `.exe` mandiri tanpa buka terminal atau install Node.js?
 
 ```powershell
+# Rekomendasi: build release hardened (Control Flow Guard + strip + hapus path lokal mesin build)
+.\scripts\build-release.ps1
+
+# Atau langsung lewat Cargo:
 cd src-tauri
 cargo build --release
 ```
@@ -101,8 +105,8 @@ cargo build --release
 Hasil binary siap pakai ada di `src-tauri/target/release/gmail-cleaner.exe` (untuk membuat installer Windows NSIS/MSI, jalankan `npx @tauri-apps/cli@2 build` dari root repo).
 
 - **Tanpa port HTTP lokal:** antarmuka bicara langsung ke backend Rust lewat IPC Tauri v2 (bukan server `127.0.0.1:3737`).
-- **Kredensial lebih aman:** klik **Pilih `credentials.json`** langsung dari dalam aplikasi — client & token OAuth disimpan di **Windows Credential Manager**, bukan file plain-text di folder project.
-- **Hardened release:** binary dikompilasi dengan `LTO` + `strip`, DevTools nonaktif di build release, CSP ketat, dan konfirmasi otomatis jika jendela ditutup saat proses masih berjalan.
+- **Kredensial lebih aman:** klik **Pilih `credentials.json`** langsung dari dalam aplikasi — client & token OAuth disimpan di **Windows Credential Manager**, bukan file plain-text di folder project, dan otomatis di-`zeroize` dari RAM setelah dipakai.
+- **Hardened release:** `#![forbid(unsafe_code)]`, `LTO` + `strip` + `overflow-checks`, Windows Control Flow Guard (`/GUARD:CF`), `/CETCOMPAT`, `/DYNAMICBASE` + `/HIGHENTROPYVA`, `/NXCOMPAT`, `/DEBUG:NONE` (tanpa `.pdb`/`RSDS`), `--remap-path-prefix` (tanpa bocor path lokal), WebView2 `incognito` + DevTools/accelerator/drag-drop nonaktif, serta scrubbing env var `WEBVIEW2_*` saat startup.
 
 ### 🌐 Versi Node.js (Web UI & CLI)
 
@@ -249,11 +253,12 @@ node cli.js restore logs/trash-2026-12-12T08-00-00-000Z.json
 
 ## 🛡️ Keamanan & privasi
 
-- 🔑 **Nggak ada password yang diminta atau disimpan.** Login lewat OAuth resmi Google.
-- 🏠 **Semua jalan di komputer kamu.** Nggak ada server pihak ketiga; data cuma lewat Google.
-- 🖥️ **Akses lokal saja:** Aplikasi Desktop (Rust) bicara langsung lewat IPC Tauri v2 **tanpa membuka port HTTP lokal**. Pada versi web Node.js, server hanya mendengarkan `127.0.0.1`, menolak nama host lain, dan mewajibkan token acak per sesi.
-- 🔐 **Penyimpanan kredensial aman:** Aplikasi Desktop menyimpan OAuth client & token di **Windows Credential Manager** (bukan file teks biasa). Di versi Node.js, `credentials.json`, `token.json`, dan `logs/` sudah masuk `.gitignore`. **Jangan pernah di-share.**
-- 🚫 **Nggak bisa hapus permanen.** Scope-nya cuma `gmail.modify`; tombol "hapus selamanya" tetap di tangan Gmail (email hanya diberi label `TRASH`, bisa di-restore 30 hari).
+- 🔑 **Nggak ada password yang diminta atau disimpan.** Login lewat OAuth resmi Google dengan **PKCE (`S256`)** dan **`state` anti-CSRF** (perbandingan *constant-time*), serta validasi `Host` & timeout pada callback loopback.
+- 🏠 **Semua jalan di komputer kamu.** Nggak ada server pihak ketiga; koneksi keluar dikunci ke **HTTPS TLS ≥ 1.2 tanpa redirect** ke Google OAuth & Gmail API.
+- 🖥️ **Akses lokal saja:** Aplikasi Desktop (Rust) bicara langsung lewat IPC Tauri v2 **tanpa membuka port HTTP lokal**, dengan WebView2 terkunci (`devtools: false`, `incognito: true`, `dragDropEnabled: false`, `browserAcceleratorKeys: false`, `browserExtensionsEnabled: false`, CSP ketat, serta scrubbing env var `WEBVIEW2_*` saat startup). Pada versi web Node.js, server hanya mendengarkan `127.0.0.1`, menolak `Host`/`Origin` asing, memasang CSP + `X-Frame-Options: DENY`, dan memverifikasi token sesi secara *constant-time*.
+- 🔐 **Penyimpanan kredensial & memori aman:** Aplikasi Desktop menyimpan OAuth client & token di **Windows Credential Manager** (bukan file teks biasa) dan otomatis menghapus secret dari RAM (`zeroize` / `ZeroizeOnDrop`). Di versi Node.js, `token.json` dan log dibuat dengan permission `0600` serta sudah masuk `.gitignore`. **Jangan pernah di-share.**
+- 🛡️ **Hardening binary & anti-eksploitasi:** Backend Rust memakai `#![forbid(unsafe_code)]`, `overflow-checks`, `panic = "abort"`, `LTO`, `strip = "symbols"`, Windows **Control Flow Guard** (`/GUARD:CF`), **ASLR 64-bit** (`/DYNAMICBASE` + `/HIGHENTROPYVA`), **DEP** (`/NXCOMPAT`), **Intel CET** (`/CETCOMPAT`), `/DEBUG:NONE` (tanpa `.pdb`/`RSDS`), dan `scripts/build-release.ps1` menghapus path mesin build lewat `--remap-path-prefix`.
+- 🚫 **Nggak bisa hapus permanen & anti-tamper:** Scope cuma `gmail.modify` (email hanya diberi label `TRASH`, bisa di-restore 30 hari). Nama file & ID email di log restore divalidasi ketat (anti *path traversal*, anti *symlink*, batas ukuran file), peluncur browser tidak memakai shell (*zero command injection*), dan nomor project Google Cloud disensor dari pesan error UI.
 - ✂️ **Putus akses kapan aja:** di Aplikasi Desktop klik ikon keluar di pojok kiri bawah (di atas `?`), atau buka https://myaccount.google.com/permissions → hapus app-nya (dan hapus `token.json` jika pakai versi Node.js).
 
 ## ❓ FAQ
@@ -304,8 +309,11 @@ gmail-cleaner/
 │   ├── gmail.js      # panggilan Gmail API (list, batchModify trash/untrash) + auto-retry (Node)
 │   ├── query.js      # ubah opsi CLI jadi query Gmail + proteksi email penting
 │   └── server.js     # server lokal + API buat tampilan web (token, cek host)
+├── scripts/
+│   └── build-release.ps1 # skrip build release Windows hardened (--remap-path-prefix + CFG)
 ├── src-tauri/        # aplikasi desktop Rust (Tauri v2, mandiri tanpa Node.js)
-│   ├── Cargo.toml    # konfigurasi crate + profil release (LTO, strip)
+│   ├── Cargo.toml    # konfigurasi crate + profil release (LTO, strip, overflow-checks)
+│   ├── .cargo/       # konfigurasi compiler hardening (Control Flow Guard)
 │   ├── tauri.conf.json
 │   └── src/          # backend Rust murni (query, store, auth, gmail, logs, jobs, commands)
 ├── ui/

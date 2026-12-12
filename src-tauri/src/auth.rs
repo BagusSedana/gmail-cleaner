@@ -1,15 +1,20 @@
 use crate::error::AppError;
 use crate::store::{OAuthClient, SecretStore, StoredToken};
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use base64::Engine as _;
 use rand::rngs::OsRng;
 use rand::RngCore;
 use serde::Deserialize;
+use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use subtle::ConstantTimeEq;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 use tokio::sync::{oneshot, Mutex};
 use url::Url;
+use zeroize::Zeroizing;
 
 // gmail.modify: baca + buang ke Trash. Sengaja BUKAN https://mail.google.com/
 // (scope itu yang bisa hapus permanen).
@@ -44,15 +49,17 @@ fn generate_state() -> String {
     out
 }
 
+fn generate_pkce_pair() -> (Zeroizing<String>, String) {
+    let mut raw = Zeroizing::new([0u8; 32]);
+    OsRng.fill_bytes(&mut *raw);
+    let verifier = Zeroizing::new(URL_SAFE_NO_PAD.encode(*raw));
+    let digest = Sha256::digest(verifier.as_bytes());
+    let challenge = URL_SAFE_NO_PAD.encode(digest);
+    (verifier, challenge)
+}
+
 fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
-    if a.len() != b.len() {
-        return false;
-    }
-    let mut diff = 0u8;
-    for (&x, &y) in a.iter().zip(b.iter()) {
-        diff |= x ^ y;
-    }
-    diff == 0
+    a.len() == b.len() && bool::from(a.ct_eq(b))
 }
 
 fn escape_html(s: &str) -> String {
@@ -142,10 +149,12 @@ async fn write_http_response(
 ) {
     let resp = match body {
         Some(html) => format!(
-            "HTTP/1.1 {status}\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n{html}",
+            "HTTP/1.1 {status}\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nContent-Security-Policy: default-src 'none'\r\nReferrer-Policy: no-referrer\r\nConnection: close\r\n\r\n{html}",
             html.len()
         ),
-        None => format!("HTTP/1.1 {status}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"),
+        None => format!(
+            "HTTP/1.1 {status}\r\nContent-Length: 0\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n"
+        ),
     };
     let _ = sock.write_all(resp.as_bytes()).await;
     let _ = sock.shutdown().await;
@@ -169,8 +178,10 @@ where
         .local_addr()
         .map_err(|e| AppError::internal(format!("Gagal membaca port callback OAuth: {e}")))?
         .port();
-    let redirect_uri = format!("http://127.0.0.1:{port}");
+    let expected_host = format!("127.0.0.1:{port}");
+    let redirect_uri = format!("http://{expected_host}");
     let state = generate_state();
+    let (code_verifier, code_challenge) = generate_pkce_pair();
 
     let mut auth_url = Url::parse(AUTH_URL).expect("static AUTH_URL is valid");
     auth_url
@@ -181,7 +192,9 @@ where
         .append_pair("scope", SCOPE)
         .append_pair("access_type", "offline")
         .append_pair("prompt", "consent")
-        .append_pair("state", &state);
+        .append_pair("state", &state)
+        .append_pair("code_challenge", &code_challenge)
+        .append_pair("code_challenge_method", "S256");
 
     open_url(auth_url.to_string())?;
 
@@ -208,15 +221,32 @@ where
             _ => continue,
         };
         let req_text = String::from_utf8_lossy(&buf[..n]);
-        let Some(request_line) = req_text.lines().next() else {
+        let mut lines = req_text.lines();
+        let Some(request_line) = lines.next() else {
             write_http_response(&mut sock, "400 Bad Request", None).await;
             continue;
         };
+        // Tolak Host selain 127.0.0.1:<port> untuk mencegah DNS rebinding pada callback sementara.
+        let host_ok = lines
+            .take_while(|l| !l.is_empty())
+            .find_map(|l| {
+                let (k, v) = l.split_once(':')?;
+                k.eq_ignore_ascii_case("host").then(|| v.trim())
+            })
+            .is_some_and(|h| h.eq_ignore_ascii_case(&expected_host));
+        if !host_ok {
+            write_http_response(&mut sock, "403 Forbidden", None).await;
+            continue;
+        }
         let mut line_parts = request_line.split_whitespace();
         let method = line_parts.next().unwrap_or("");
         let target = line_parts.next().unwrap_or("/");
         if method != "GET" {
             write_http_response(&mut sock, "405 Method Not Allowed", None).await;
+            continue;
+        }
+        if !target.starts_with('/') {
+            write_http_response(&mut sock, "400 Bad Request", None).await;
             continue;
         }
         let Ok(parsed) = Url::parse(&format!("{redirect_uri}{target}")) else {
@@ -276,6 +306,7 @@ where
             ("client_secret", client.client_secret.as_str()),
             ("redirect_uri", redirect_uri.as_str()),
             ("grant_type", "authorization_code"),
+            ("code_verifier", code_verifier.as_str()),
         ],
     )
     .await
@@ -302,13 +333,13 @@ impl TokenManager {
         }
     }
 
-    pub async fn get_access_token(&self) -> Result<String, AppError> {
+    pub async fn get_access_token(&self) -> Result<Zeroizing<String>, AppError> {
         let token = self
             .store
             .load_token()?
             .ok_or_else(|| AppError::bad_request("Belum login. Klik Login Google dulu."))?;
         if now_ms() < token.expires_at {
-            return Ok(token.access_token);
+            return Ok(Zeroizing::new(token.access_token.clone()));
         }
 
         let _guard = self.refresh_lock.lock().await;
@@ -318,12 +349,12 @@ impl TokenManager {
             .load_token()?
             .ok_or_else(|| AppError::bad_request("Belum login. Klik Login Google dulu."))?;
         if now_ms() < latest.expires_at {
-            return Ok(latest.access_token);
+            return Ok(Zeroizing::new(latest.access_token.clone()));
         }
 
-        let refresh_token = latest.refresh_token.clone().ok_or_else(|| {
+        let refresh_token = Zeroizing::new(latest.refresh_token.clone().ok_or_else(|| {
             AppError::bad_request("Sesi habis. Klik Login ulang untuk masuk lagi.")
-        })?;
+        })?);
         let client = self.store.load_client()?.ok_or_else(|| {
             AppError::bad_request("Belum ada credentials.json. Pilih credentials.json dulu.")
         })?;
@@ -342,12 +373,15 @@ impl TokenManager {
         .map_err(|_| AppError::bad_request("Sesi habis. Klik Login ulang untuk masuk lagi."))?;
 
         let merged = StoredToken {
-            access_token: fresh.access_token,
-            refresh_token: fresh.refresh_token.or(latest.refresh_token),
+            access_token: fresh.access_token.clone(),
+            refresh_token: fresh
+                .refresh_token
+                .clone()
+                .or_else(|| latest.refresh_token.clone()),
             expires_at: fresh.expires_at,
         };
         self.store.save_token(&merged)?;
-        Ok(merged.access_token)
+        Ok(Zeroizing::new(merged.access_token.clone()))
     }
 }
 
@@ -458,9 +492,20 @@ mod tests {
         let auth_url = Url::parse(&url_rx.await.unwrap()).unwrap();
         let params: std::collections::HashMap<_, _> = auth_url.query_pairs().into_owned().collect();
         assert_eq!(params.get("scope").map(String::as_str), Some(SCOPE));
+        assert_eq!(params.get("code_challenge_method").map(String::as_str), Some("S256"));
+        assert!(params.get("code_challenge").is_some_and(|c| c.len() >= 43));
         let redirect_uri = params.get("redirect_uri").unwrap();
         let state = params.get("state").unwrap();
         assert!(state.len() >= 32);
+
+        // Host header spoofed (DNS rebinding) must be rejected with 403 without aborting login
+        let spoof = http
+            .get(format!("{redirect_uri}/?code=evil&state={state}"))
+            .header("Host", "evil.example")
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(spoof.status().as_u16(), 403);
 
         // Browser fetches /favicon.ico first — must be ignored without aborting login
         let fav = http.get(format!("{redirect_uri}/favicon.ico")).send().await.unwrap();
@@ -472,6 +517,12 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(cb.status().as_u16(), 200);
+        assert_eq!(
+            cb.headers()
+                .get("content-security-policy")
+                .and_then(|v| v.to_str().ok()),
+            Some("default-src 'none'")
+        );
 
         let token = login_task.await.unwrap().unwrap();
         assert_eq!(token.access_token, "at-1");
@@ -584,7 +635,7 @@ mod tests {
 
         let mgr = TokenManager::new(store.clone(), reqwest::Client::new(), token_url);
         let at = mgr.get_access_token().await.unwrap();
-        assert_eq!(at, "new-at");
+        assert_eq!(at.as_str(), "new-at");
         let saved = store.load_token().unwrap().unwrap();
         assert_eq!(saved.access_token, "new-at");
         assert_eq!(saved.refresh_token.as_deref(), Some("orig-rt"));
@@ -619,7 +670,7 @@ mod tests {
             handles.push(tokio::spawn(async move { m.get_access_token().await.unwrap() }));
         }
         for h in handles {
-            assert_eq!(h.await.unwrap(), "fresh-at");
+            assert_eq!(h.await.unwrap().as_str(), "fresh-at");
         }
         assert_eq!(calls.load(Ordering::SeqCst), 1);
     }

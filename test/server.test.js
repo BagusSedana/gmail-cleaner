@@ -102,3 +102,22 @@ test('restore nolak nama file aneh (path traversal)', async () => {
   const res = await post('/api/restore', { file: '../token.json' });
   assert.equal(res.status, 400);
 });
+
+test('server pasang header keamanan dan tolak Origin lintas-situs', async () => {
+  const home = await fetch(base + '/');
+  assert.equal(home.headers.get('x-frame-options'), 'DENY');
+  assert.equal(home.headers.get('referrer-policy'), 'no-referrer');
+  assert.match(home.headers.get('content-security-policy'), /frame-ancestors 'none'/);
+
+  const cross = await fetch(base + '/api/status', {
+    headers: { 'x-token': TOKEN, origin: 'https://evil.example' },
+  });
+  assert.equal(cross.status, 403);
+});
+
+test('restore nolak file log yang berisi ID email tidak valid', async () => {
+  const { writeFile } = await import('node:fs/promises');
+  await writeFile(join(logDir, 'trash-bad-ids.json'), JSON.stringify({ query: 'q', ids: ['../settings'] }));
+  const res = await post('/api/restore', { file: 'trash-bad-ids.json' });
+  assert.equal(res.status, 400);
+});

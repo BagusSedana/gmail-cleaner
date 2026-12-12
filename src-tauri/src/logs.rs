@@ -1,8 +1,12 @@
 use crate::error::AppError;
+use crate::gmail::is_valid_message_id;
 use chrono::Utc;
 use serde::{Deserialize, Serialize};
 use std::fs;
+use std::io::Read;
 use std::path::Path;
+
+const MAX_LOG_FILE_BYTES: u64 = 32 * 1024 * 1024;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct TrashLogFile {
@@ -56,9 +60,29 @@ pub fn read_trash_log(log_dir: &Path, file: &str) -> Result<TrashLogFile, AppErr
         return Err(AppError::bad_request("Nama file log nggak valid."));
     }
     let path = log_dir.join(file);
-    let raw = fs::read_to_string(&path)
+    let meta = fs::symlink_metadata(&path)
         .map_err(|_| AppError::not_found("File log nggak ketemu."))?;
-    serde_json::from_str(&raw).map_err(|_| AppError::bad_request("Isi file log rusak."))
+    if !meta.file_type().is_file() {
+        return Err(AppError::bad_request("File log tidak valid."));
+    }
+    if meta.len() > MAX_LOG_FILE_BYTES {
+        return Err(AppError::bad_request("File log terlalu besar."));
+    }
+    let f = fs::File::open(&path).map_err(|_| AppError::not_found("File log nggak ketemu."))?;
+    let mut raw = String::new();
+    let read = f
+        .take(MAX_LOG_FILE_BYTES + 1)
+        .read_to_string(&mut raw)
+        .map_err(|_| AppError::bad_request("Isi file log rusak."))?;
+    if read as u64 > MAX_LOG_FILE_BYTES {
+        return Err(AppError::bad_request("File log terlalu besar."));
+    }
+    let parsed: TrashLogFile =
+        serde_json::from_str(&raw).map_err(|_| AppError::bad_request("Isi file log rusak."))?;
+    if !parsed.ids.iter().all(|id| is_valid_message_id(id)) {
+        return Err(AppError::bad_request("Daftar ID di file log tidak valid."));
+    }
+    Ok(parsed)
 }
 
 pub fn list_logs(log_dir: &Path) -> Result<Vec<LogSummary>, AppError> {
@@ -134,5 +158,12 @@ mod tests {
         let list = list_logs(dir.path()).unwrap();
         assert_eq!(list.len(), 1);
         assert_eq!(list[0].file, valid);
+
+        fs::write(
+            dir.path().join("trash-bad-ids.json"),
+            r#"{"query":"q","ids":["../evil"]}"#,
+        )
+        .unwrap();
+        assert!(read_trash_log(dir.path(), "trash-bad-ids.json").is_err());
     }
 }

@@ -934,6 +934,15 @@ railLinks.forEach((a) => {
 });
 
 if (IS_TAURI) {
+  document.addEventListener('contextmenu', (e) => {
+    if (!e.target?.closest?.('input, textarea')) e.preventDefault();
+  });
+  document.addEventListener('keydown', (e) => {
+    const k = String(e.key || '').toLowerCase();
+    if (k === 'f12' || ((e.ctrlKey || e.metaKey) && e.shiftKey && ['i', 'j', 'c'].includes(k)) || ((e.ctrlKey || e.metaKey) && k === 'u')) {
+      e.preventDefault();
+    }
+  });
   document.addEventListener('click', (e) => {
     const a = e.target.closest('a[target="_blank"]');
     if (!a || !a.href) return;

@@ -80,3 +80,20 @@ test('error 403 Quota exceeded diulang sampai sukses', async () => {
   await createGmail(token, fn, { baseBackoffMs: 5 }).trashBatch(['m1']);
   assert.equal(calls.length, 2);
 });
+
+test('tolak ID email tidak valid dan sensor project_number di error Gmail API', async () => {
+  const { fn, calls } = fakeFetch(() => ({
+    status: 403,
+    body: { error: { code: 403, message: "Denied for consumer 'project_number:999888777'." } },
+  }));
+  const g = createGmail(token, fn);
+  await assert.rejects(g.trash('../other'), /tidak valid/i);
+  await assert.rejects(g.trashBatch(['ok1', 'bad/id']), /tidak valid/i);
+  assert.equal(calls.length, 0);
+
+  await assert.rejects(g.trash('abc123'), (err) => {
+    assert.match(err.message, /project_number:\[REDACTED\]/);
+    assert.equal(err.message.includes('999888777'), false);
+    return true;
+  });
+});

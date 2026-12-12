@@ -14,6 +14,50 @@ pub const GMAIL_API_BASE: &str = "https://gmail.googleapis.com/gmail/v1/users/me
 pub const BATCH_SIZE: usize = 1000;
 const MAX_RETRIES: u32 = 6;
 
+pub fn is_valid_message_id(id: &str) -> bool {
+    (1..=64).contains(&id.len())
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+}
+
+fn validate_message_id(id: &str) -> Result<(), AppError> {
+    if is_valid_message_id(id) {
+        Ok(())
+    } else {
+        Err(AppError::bad_request("ID email tidak valid."))
+    }
+}
+
+pub fn sanitize_gmail_error(status: u16, body: &str) -> String {
+    let extracted = serde_json::from_str::<serde_json::Value>(body)
+        .ok()
+        .and_then(|v| {
+            v.get("error")
+                .and_then(|e| {
+                    e.get("message")
+                        .and_then(|m| m.as_str())
+                        .or_else(|| e.as_str())
+                })
+                .map(ToOwned::to_owned)
+        })
+        .unwrap_or_else(|| body.to_owned());
+
+    // Sensor nomor project Google Cloud agar tidak bocor di pesan error UI/screenshot.
+    let mut out = String::with_capacity(extracted.len().min(300));
+    let mut rest = extracted.as_str();
+    while let Some(idx) = rest.to_ascii_lowercase().find("project_number:") {
+        out.push_str(&rest[..idx]);
+        out.push_str("project_number:[REDACTED]");
+        let after = &rest[idx + "project_number:".len()..];
+        let digits = after.bytes().take_while(|b| b.is_ascii_digit()).count();
+        rest = &after[digits..];
+    }
+    out.push_str(rest);
+    let snippet: String = out.chars().take(300).collect();
+    format!("Gmail API {status}: {snippet}")
+}
+
 fn is_quota_rate_limit(status: u16, body: &str) -> bool {
     if status != 403 {
         return false;
@@ -113,7 +157,7 @@ impl HttpGmailClient {
             let mut req = self
                 .http
                 .request(method.clone(), url.clone())
-                .bearer_auth(&bearer);
+                .bearer_auth(bearer.as_str());
             if let Some(body) = json_body {
                 req = req.json(body);
             }
@@ -146,10 +190,7 @@ impl HttpGmailClient {
             }
 
             if !is_success {
-                let snippet: String = text.chars().take(300).collect();
-                return Err(AppError::bad_request(format!(
-                    "Gmail API {status}: {snippet}"
-                )));
+                return Err(AppError::bad_request(sanitize_gmail_error(status, &text)));
             }
 
             return Ok(text);
@@ -174,6 +215,9 @@ impl HttpGmailClient {
     ) -> Result<(), AppError> {
         if ids.is_empty() {
             return Ok(());
+        }
+        for id in ids {
+            validate_message_id(id)?;
         }
         let url = self.endpoint(&["messages", "batchModify"])?;
         for chunk in ids.chunks(BATCH_SIZE) {
@@ -223,7 +267,11 @@ impl GmailApi for HttpGmailClient {
             }
             let data: ListMessagesResponse = self.call_json(Method::GET, url).await?;
             if let Some(msgs) = data.messages {
-                ids.extend(msgs.into_iter().map(|m| m.id));
+                ids.extend(
+                    msgs.into_iter()
+                        .map(|m| m.id)
+                        .filter(|id| is_valid_message_id(id)),
+                );
             }
             match data.next_page_token.filter(|s| !s.is_empty()) {
                 Some(next) => page_token = Some(next),
@@ -234,6 +282,7 @@ impl GmailApi for HttpGmailClient {
     }
 
     async fn get_meta(&self, id: &str) -> Result<EmailMeta, AppError> {
+        validate_message_id(id)?;
         let mut url = self.endpoint(&["messages", id])?;
         url.query_pairs_mut()
             .append_pair("format", "metadata")
@@ -261,12 +310,14 @@ impl GmailApi for HttpGmailClient {
     }
 
     async fn trash(&self, id: &str) -> Result<(), AppError> {
+        validate_message_id(id)?;
         let url = self.endpoint(&["messages", id, "trash"])?;
         let _: serde_json::Value = self.call_json(Method::POST, url).await?;
         Ok(())
     }
 
     async fn untrash(&self, id: &str) -> Result<(), AppError> {
+        validate_message_id(id)?;
         let url = self.endpoint(&["messages", id, "untrash"])?;
         let _: serde_json::Value = self.call_json(Method::POST, url).await?;
         Ok(())
@@ -580,5 +631,25 @@ mod tests {
         let b1: serde_json::Value = serde_json::from_str(&recorded[1].body).unwrap();
         assert_eq!(b1["ids"], serde_json::json!(["m1", "m2"]));
         assert_eq!(b1["removeLabelIds"], serde_json::json!(["TRASH"]));
+    }
+
+    #[tokio::test]
+    async fn rejects_invalid_message_ids_and_redacts_project_number_in_errors() {
+        let (base, calls) = spawn_fake_gmail(|_, _| {
+            (
+                403,
+                r#"{"error":{"code":403,"message":"Access denied for consumer 'project_number:1234567890'."}}"#
+                    .into(),
+            )
+        })
+        .await;
+        let client = make_client(base);
+        assert!(client.trash("../settings").await.is_err());
+        assert!(client.trash_batch(&["ok1".into(), "bad/id".into()]).await.is_err());
+        assert_eq!(calls.lock().unwrap().len(), 0);
+
+        let err = client.trash("abc123").await.unwrap_err();
+        assert!(err.error.contains("project_number:[REDACTED]"));
+        assert!(!err.error.contains("1234567890"));
     }
 }

@@ -8,6 +8,7 @@ use crate::jobs::{
 use crate::query::Filters;
 use crate::store::{SecretStore, StoredToken};
 use serde::Serialize;
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -17,6 +18,7 @@ use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_opener::OpenerExt;
 use tokio::sync::oneshot;
 use url::Url;
+use zeroize::Zeroizing;
 
 const OAUTH_TIMEOUT: Duration = Duration::from_secs(300);
 const CONCURRENCY: usize = 5;
@@ -236,15 +238,23 @@ pub fn save_imported_credentials(store: &dyn SecretStore, raw: &str) -> Result<(
 }
 
 pub fn read_and_save_credentials_file(store: &dyn SecretStore, path: &Path) -> Result<(), AppError> {
-    let meta = std::fs::metadata(path)
+    // Bounded read (tanpa TOCTOU) + otomatis zeroize isi file mentah dari RAM saat keluar scope.
+    let f = std::fs::File::open(path)
         .map_err(|_| AppError::bad_request("Gagal membaca file credentials.json."))?;
-    if meta.len() > MAX_CREDENTIALS_FILE_BYTES {
+    let mut raw_bytes = Zeroizing::new(Vec::new());
+    let n = f
+        .take(MAX_CREDENTIALS_FILE_BYTES + 1)
+        .read_to_end(&mut raw_bytes)
+        .map_err(|_| AppError::bad_request("Gagal membaca file credentials.json."))?;
+    if n as u64 > MAX_CREDENTIALS_FILE_BYTES {
         return Err(AppError::bad_request(
             "File credentials.json kebesaran (maksimal 1 MB).",
         ));
     }
-    let raw = std::fs::read_to_string(path)
-        .map_err(|_| AppError::bad_request("Gagal membaca file credentials.json."))?;
+    let raw = Zeroizing::new(
+        String::from_utf8(std::mem::take(&mut *raw_bytes))
+            .map_err(|_| AppError::bad_request("File credentials.json bukan teks UTF-8 valid."))?,
+    );
     save_imported_credentials(store, &raw)
 }
 
@@ -443,6 +453,7 @@ mod tests {
         assert!(validate_external_url("https://evil.example/").is_err());
         assert!(validate_external_url("https://github.com/other/repo").is_err());
         assert!(validate_external_url("https://github.com/BagusSedana/gmail-cleaner-evil").is_err());
+        assert!(validate_external_url("https://github.com/BagusSedana/gmail-cleaner/../other").is_err());
         assert!(validate_external_url("javascript:alert(1)").is_err());
         assert!(validate_external_url("file:///C:/Windows/win.ini").is_err());
     }
@@ -497,6 +508,12 @@ mod tests {
         let csp = parsed["app"]["security"]["csp"].as_str().unwrap();
         assert!(csp.contains("connect-src 'self' ipc: http://ipc.localhost"));
         assert!(csp.contains("object-src 'none'"));
+        let win = &parsed["app"]["windows"][0];
+        assert_eq!(win["devtools"], serde_json::json!(false));
+        assert_eq!(win["dragDropEnabled"], serde_json::json!(false));
+        assert_eq!(win["browserExtensionsEnabled"], serde_json::json!(false));
+        assert_eq!(win["browserAcceleratorKeys"], serde_json::json!(false));
+        assert_eq!(win["incognito"], serde_json::json!(true));
     }
 
     #[test]
