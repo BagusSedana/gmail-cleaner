@@ -1,0 +1,13 @@
+{
+  "name": "gmail-cleaner",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Bersihin email Gmail lama (preview dulu, buang ke Trash) pakai Gmail API resmi",
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
