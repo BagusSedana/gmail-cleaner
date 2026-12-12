@@ -7,7 +7,7 @@ import vm from 'node:vm';
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 
-function loadUiSandbox({ tauri = false } = {}) {
+function loadUiSandbox({ tauri = false, onInvoke = null } = {}) {
   const html = readFileSync(join(ROOT, 'ui', 'index.html'), 'utf8');
   const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
 
@@ -24,6 +24,7 @@ function loadUiSandbox({ tauri = false } = {}) {
     checked: false,
     dataset: {},
     style: {},
+    children: [],
     classList: {
       classes: new Set(),
       add(c) { this.classes.add(c); },
@@ -31,8 +32,8 @@ function loadUiSandbox({ tauri = false } = {}) {
     },
     setAttribute() {},
     getAttribute() { return ''; },
-    replaceChildren() {},
-    append() {},
+    replaceChildren(...nodes) { this.children = [...nodes]; },
+    append(...nodes) { this.children.push(...nodes); },
     querySelector() { return makeEl(`${id}-child`); },
     addEventListener() {},
   });
@@ -48,7 +49,11 @@ function loadUiSandbox({ tauri = false } = {}) {
       ? {
           __TAURI__: {
             core: {
-              async invoke(cmd) {
+              async invoke(cmd, args) {
+                if (onInvoke) {
+                  const res = await onInvoke(cmd, args);
+                  if (res !== undefined) return res;
+                }
                 if (cmd === 'get_status') return { credentials: true, loggedIn: true, login: { running: false, error: null }, job: null };
                 if (cmd === 'get_logs') { logsFetchCount++; return { logs: [] }; }
                 return {};
@@ -150,4 +155,65 @@ test('running job enables loading animation classes and clears them on completio
   sandbox.applyJobUpdate({ id: 1, type: 'trash', total: 1000, done: 1000, status: 'done', error: null, logFile: 'trash-1.json' });
   assert.equal(progressEl.classList.classes.has('running'), false);
   assert.equal(progressEl.classList.classes.has('indeterminate'), false);
+});
+
+test('Hasil preview hides raw Gmail query syntax box from users', () => {
+  const html = readFileSync(join(ROOT, 'ui', 'index.html'), 'utf8');
+  assert.equal(html.includes('id="queryText"'), false);
+  assert.equal(html.includes('<code class="q"'), false);
+});
+
+test('preview shows loading state immediately, ignores stale overlapping responses, and renders clean 0-email state', async () => {
+  const pending = [];
+  const { getEl } = loadUiSandbox({
+    tauri: true,
+    onInvoke(cmd, args) {
+      if (cmd === 'preview_emails') {
+        return new Promise((resolve) => pending.push({ args, resolve }));
+      }
+      return undefined;
+    },
+  });
+
+  // Trigger first slow preview (older-than: 2y)
+  getEl('age').value = '2';
+  getEl('ageUnit').value = 'y';
+  const p1 = getEl('filters').onsubmit({ preventDefault() {} });
+  assert.equal(getEl('previewLoading').hidden, false);
+  assert.equal(getEl('previewResult').hidden, true);
+  assert.equal(getEl('previewEmpty').hidden, true);
+
+  // Trigger second faster preview (older-than: 1y) before first completes
+  getEl('age').value = '1';
+  getEl('ageUnit').value = 'y';
+  const p2 = getEl('filters').onsubmit({ preventDefault() {} });
+
+  // Second request resolves first with 0 emails
+  pending[1].resolve({ query: 'older_than:1y -is:starred -is:important', count: 0, sample: [] });
+  await p2;
+  assert.equal(getEl('previewLoading').hidden, true);
+  assert.equal(getEl('previewResult').hidden, true);
+  assert.equal(getEl('previewEmpty').hidden, false);
+  assert.equal(getEl('count').textContent, '0');
+  assert.equal(getEl('legend').children.length, 1);
+
+  // First stale request resolves later with 99 emails -> MUST be ignored
+  pending[0].resolve({
+    query: 'older_than:2y -is:starred -is:important',
+    count: 99,
+    sample: [{ date: '2023-01-01', from: 'Stale <stale@example.com>', subject: 'Old' }],
+  });
+  await p1;
+  assert.equal(getEl('count').textContent, '0');
+  assert.equal(getEl('previewResult').hidden, true);
+});
+
+test('all three quick recipes in HTML parse cleanly and send expected filters', () => {
+  const html = readFileSync(join(ROOT, 'ui', 'index.html'), 'utf8');
+  const recipes = [...html.matchAll(/data-recipe='([^']+)'/g)].map((m) => JSON.parse(m[1]));
+  assert.deepEqual(recipes, [
+    { 'older-than': '2y', category: 'promotions' },
+    { 'older-than': '1y', category: 'social' },
+    { 'older-than': '1y', query: 'larger:10M' },
+  ]);
 });

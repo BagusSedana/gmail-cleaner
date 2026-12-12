@@ -102,12 +102,14 @@
 
   /* Resep pastel */
   .recipes { display: grid; gap: 10px; margin-top: 18px; }
-  .recipe { position: relative; display: block; width: 100%; text-align: left; padding: 16px; border: 0; border-radius: var(--r-lg); cursor: pointer; transition: transform .2s var(--ease); }
+  .recipe { position: relative; display: block; width: 100%; text-align: left; padding: 16px; border: 0; border-radius: var(--r-lg); cursor: pointer; transition: transform .2s var(--ease), box-shadow .2s var(--ease); }
   .recipe:hover { transform: translateY(-1px); }
+  .recipe.active { box-shadow: inset 0 0 0 2px var(--black); }
   .recipe .r-icon { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: rgba(255,255,255,.75); margin-bottom: 10px; }
   .recipe strong { display: block; font-size: 15px; font-weight: 600; margin-bottom: 2px; }
   .recipe small { display: block; color: var(--muted); font-size: 13px; }
   .recipe .go { position: absolute; top: 14px; right: 14px; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid rgba(21,23,28,.25); }
+  .recipe .go .icon { width: 14px; height: 14px; }
   .recipe.peach { background: var(--peach); } .recipe.peach .r-icon { color: var(--orange); }
   .recipe.sky { background: var(--sky); } .recipe.sky .r-icon { color: var(--blue); }
   .recipe.lilac { background: var(--lilac); } .recipe.lilac .r-icon { color: var(--violet); }
@@ -137,11 +139,10 @@
   .donut::after { content: ""; position: absolute; inset: 34px; border-radius: 50%; background: var(--card); }
   .legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; margin: 16px 0 0; padding: 0; list-style: none; font-size: 13px; }
   .legend li { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; }
-  .legend i { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+  .legend i { width: 10px; height: 10px; border-radius: 50%; flex: none; background: #e9ecf1; }
   .legend span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 150px; }
 
   /* Tabel */
-  code.q { display: block; padding: 10px 14px; border-radius: 14px; background: var(--soft); font: 12.5px/1.5 "Cascadia Code", Consolas, monospace; overflow-x: auto; white-space: nowrap; margin-bottom: 14px; }
   .table-wrap { max-height: 340px; overflow: auto; border-radius: 16px; border: 1px solid var(--line); }
   table { width: 100%; border-collapse: collapse; font-size: 14px; }
   th, td { text-align: left; padding: 11px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
@@ -150,8 +151,12 @@
   td.from { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
   tr:last-child td { border-bottom: 0; }
   .note { color: var(--muted); font-size: 13.5px; margin: 12px 0 0; }
-  .empty { display: grid; place-items: center; gap: 8px; text-align: center; padding: 26px 10px; color: var(--muted); }
+  .note.flush { margin: 0; }
+  .empty { display: grid; place-items: center; gap: 10px; text-align: center; padding: 28px 12px; color: var(--muted); }
   .empty .icon { width: 28px; height: 28px; }
+  .empty .icon.ok { color: var(--ok); }
+  .spinner-lg { width: 24px; height: 24px; border-width: 2.5px; }
+  .sr-svg { position: absolute; width: 0; height: 0; }
 
   /* Konfirmasi */
   .limit { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 18px; font-size: 14.5px; cursor: pointer; }
@@ -222,7 +227,7 @@
     .legend { margin-top: 10px; }
     #previewPanel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
     #previewResult { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-    #previewResult > code.q, #previewResult > .note, #previewPanel > .card-head { flex: none; }
+    #previewResult > .note, #previewPanel > .card-head { flex: none; }
     .table-wrap { flex: 1; min-height: 180px; max-height: none; }
     .col { overflow-y: auto; scrollbar-width: thin; border-radius: var(--r-xl); }
     .side #trashPanel { flex: none; }
@@ -252,7 +257,7 @@
 </style>
 </head>
 <body>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<svg class="sr-svg" aria-hidden="true">
   <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></symbol>
   <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/></symbol>
   <symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 5h16l-6 8v5l-4 2v-7z"/></symbol>
@@ -351,21 +356,21 @@
         </form>
 
         <div class="recipes" aria-label="Resep cepat">
-          <button class="recipe peach" type="button" data-recipe='{"older-than":"2y","category":"promotions"}'>
+          <button class="recipe peach" type="button" aria-pressed="false" data-recipe='{"older-than":"2y","category":"promotions"}'>
             <span class="r-icon"><svg class="icon"><use href="#i-tag"/></svg></span>
-            <span class="go" aria-hidden="true"><svg class="icon" style="width:14px;height:14px"><use href="#i-arrow"/></svg></span>
+            <span class="go" aria-hidden="true"><svg class="icon"><use href="#i-arrow"/></svg></span>
             <strong>Promo lama</strong>
             <small>Email promosi lebih dari 2 tahun</small>
           </button>
-          <button class="recipe sky" type="button" data-recipe='{"older-than":"1y","category":"social"}'>
+          <button class="recipe sky" type="button" aria-pressed="false" data-recipe='{"older-than":"1y","category":"social"}'>
             <span class="r-icon"><svg class="icon"><use href="#i-bell"/></svg></span>
-            <span class="go" aria-hidden="true"><svg class="icon" style="width:14px;height:14px"><use href="#i-arrow"/></svg></span>
+            <span class="go" aria-hidden="true"><svg class="icon"><use href="#i-arrow"/></svg></span>
             <strong>Notifikasi sosmed</strong>
             <small>Tab Sosial lebih dari 1 tahun</small>
           </button>
-          <button class="recipe lilac" type="button" data-recipe='{"older-than":"1y","query":"larger:10M"}'>
+          <button class="recipe lilac" type="button" aria-pressed="false" data-recipe='{"older-than":"1y","query":"larger:10M"}'>
             <span class="r-icon"><svg class="icon"><use href="#i-paperclip"/></svg></span>
-            <span class="go" aria-hidden="true"><svg class="icon" style="width:14px;height:14px"><use href="#i-arrow"/></svg></span>
+            <span class="go" aria-hidden="true"><svg class="icon"><use href="#i-arrow"/></svg></span>
             <strong>Lampiran gede</strong>
             <small>Email di atas 10 MB, lebih dari 1 tahun</small>
           </button>
@@ -387,18 +392,21 @@
           <section class="card">
             <div class="card-head"><h2>Pengirim terbanyak</h2><a class="circle-btn" href="#previewPanel" aria-label="Lihat tabel"><svg class="icon"><use href="#i-arrow"/></svg></a></div>
             <div class="donut-wrap"><div class="donut" id="donut" role="img" aria-label="Belum ada data"></div></div>
-            <ul class="legend" id="legend"><li><i style="background:#e9ecf1"></i><span>Belum ada data</span></li></ul>
+            <ul class="legend" id="legend"><li><i></i><span>Belum ada data</span></li></ul>
           </section>
         </div>
 
         <section class="card" id="previewPanel" aria-live="polite">
           <div class="card-head"><h2>Hasil preview</h2></div>
           <div class="empty" id="previewEmpty">
-            <svg class="icon"><use href="#i-mail"/></svg>
-            <span>Pilih filter atau resep, lalu klik <b>Lihat email yang kena</b>.<br>Belum ada email yang diubah.</span>
+            <svg class="icon" id="previewEmptyIcon"><use href="#i-mail"/></svg>
+            <span id="previewEmptyText">Pilih filter atau resep, lalu klik <b>Lihat email yang kena</b>.<br>Belum ada email yang diubah.</span>
+          </div>
+          <div class="empty" id="previewLoading" hidden>
+            <span class="spinner spinner-lg" aria-hidden="true"></span>
+            <span>Mencari email yang cocok…</span>
           </div>
           <div id="previewResult" hidden>
-            <code class="q" id="queryText"></code>
             <div class="table-wrap" id="sampleWrap">
               <table>
                 <thead><tr><th>Tanggal</th><th>Pengirim</th><th>Subjek</th></tr></thead>
@@ -442,7 +450,7 @@
         <section class="card" id="riwayat">
           <div class="card-head"><h2>Riwayat</h2></div>
           <p class="lead">Balikin email yang pernah dibuang, selama masih ada di Trash.</p>
-          <div id="logs"><p class="note" style="margin:0">Belum ada riwayat.</p></div>
+          <div id="logs"><p class="note flush">Belum ada riwayat.</p></div>
           <div class="error" id="logError" role="alert" hidden></div>
         </section>
       </div>
@@ -457,7 +465,7 @@ const IS_TAURI = Boolean(TAURI?.core?.invoke);
 const $ = (id) => document.getElementById(id);
 const fmt = (n) => n.toLocaleString('id-ID');
 const COLORS = ['#f97316', '#3b82f6', '#7c3aed', '#14b8a6', '#e9ecf1'];
-let lastFilters = null, lastCount = 0, polling = null, statusTimer = null, lastFinishedJobId = null;
+let lastFilters = null, lastCount = 0, polling = null, statusTimer = null, lastFinishedJobId = null, previewSeq = 0;
 
 async function invokeTauri(cmd, args) {
   try {
@@ -595,10 +603,20 @@ function syncPills() {
     ? `Email sebelum ${cutoff} (kosongkan kalau nggak perlu).`
     : 'Kosongkan kalau nggak perlu.';
 }
+function setActiveRecipe(active = null) {
+  document.querySelectorAll('.recipe').forEach((r) => {
+    const on = r === active;
+    r.classList.toggle('active', on);
+    r.setAttribute('aria-pressed', String(on));
+  });
+}
 document.querySelectorAll('.pill[data-age]').forEach((p) => p.onclick = () => {
-  $('age').value = parseInt(p.dataset.age, 10); $('ageUnit').value = p.dataset.age.slice(-1); syncPills();
+  $('age').value = parseInt(p.dataset.age, 10); $('ageUnit').value = p.dataset.age.slice(-1); syncPills(); setActiveRecipe(null);
 });
-$('age').oninput = syncPills; $('ageUnit').onchange = syncPills;
+$('age').oninput = () => { syncPills(); setActiveRecipe(null); };
+$('ageUnit').onchange = () => { syncPills(); setActiveRecipe(null); };
+['before', 'from', 'query'].forEach((id) => $(id).addEventListener('input', () => setActiveRecipe(null)));
+document.querySelectorAll('input[name=cat]').forEach((c) => c.addEventListener('change', () => setActiveRecipe(null)));
 
 function setFilters(f = {}) {
   const age = f['older-than'] || '';
@@ -611,10 +629,11 @@ function setFilters(f = {}) {
   $('query').value = f.query || '';
   syncPills();
 }
-$('resetBtn').onclick = () => setFilters({ 'older-than': '5y' });
+$('resetBtn').onclick = () => { setFilters({ 'older-than': '5y' }); setActiveRecipe(null); };
 document.querySelectorAll('.recipe').forEach((r) => r.onclick = () => {
   setFilters(JSON.parse(r.dataset.recipe));
-  $('filters').requestSubmit();
+  setActiveRecipe(r);
+  runPreview();
 });
 
 function readFilters() {
@@ -648,6 +667,13 @@ function renderDonut(sample) {
   $('donut').style.background = `conic-gradient(${stops.join(',') || '#e9ecf1 0 100%'})`;
   $('donut').setAttribute('aria-label', top.map(([n, c]) => `${n}: ${c}`).join(', ') || 'Belum ada data');
   const legend = $('legend'); legend.replaceChildren();
+  if (!top.length) {
+    const li = document.createElement('li');
+    const dot = document.createElement('i');
+    const label = document.createElement('span'); label.textContent = 'Belum ada data';
+    li.append(dot, label); legend.append(li);
+    return;
+  }
   top.forEach(([n, c], i) => {
     const li = document.createElement('li');
     const dot = document.createElement('i'); dot.style.background = COLORS[i];
@@ -656,42 +682,59 @@ function renderDonut(sample) {
   });
 }
 
-$('filters').onsubmit = async (e) => {
-  e.preventDefault();
+async function runPreview() {
+  const seq = ++previewSeq;
   const btn = $('previewBtn'), label = btn.querySelector('span');
   btn.disabled = true; btn.classList.toggle('loading', true); label.textContent = 'Menghitung email…';
   showError('previewError', '');
+  $('previewEmpty').hidden = true;
+  $('previewResult').hidden = true;
+  $('previewLoading').hidden = false;
   try {
     const filters = readFilters();
     const r = await api('/api/preview', { filters, show: 50 });
+    if (seq !== previewSeq) return;
     lastFilters = filters; lastCount = r.count;
     $('count').textContent = fmt(r.count);
     $('countSub').textContent = r.count ? 'email cocok sama filter kamu' : 'Nggak ada email yang cocok.';
     $('statSample').textContent = fmt(r.sample.length);
     renderDonut(r.sample);
-    $('previewEmpty').hidden = true;
-    $('previewResult').hidden = false;
-    $('queryText').textContent = r.query;
+    $('previewLoading').hidden = true;
     const tbody = $('sample'); tbody.replaceChildren();
     for (const m of r.sample) {
       const tr = document.createElement('tr');
       tr.append(cell(shortDate(m.date), 'date'), cell(m.from, 'from'), cell(m.subject || '(tanpa subjek)'));
       tbody.append(tr);
     }
-    $('sampleWrap').hidden = r.count === 0;
-    $('sampleNote').textContent = r.count === 0
-      ? 'Coba longgarin filternya.'
-      : `Menampilkan ${fmt(r.sample.length)} dari ${fmt(r.count)} email. Ini baru preview, belum ada yang dibuang.`;
+    if (r.count === 0) {
+      $('previewResult').hidden = true;
+      $('previewEmpty').hidden = false;
+      const icon = $('previewEmptyIcon');
+      icon.classList.toggle('ok', true);
+      icon.innerHTML = '<use href="#i-check"/>';
+      $('previewEmptyText').innerHTML = '<b>Nggak ada email yang cocok dengan filter ini.</b><br>Email di filter ini udah bersih, atau coba longgarin filternya.';
+    } else {
+      $('previewEmpty').hidden = true;
+      $('previewResult').hidden = false;
+      $('sampleWrap').hidden = false;
+      $('sampleNote').textContent = `Menampilkan ${fmt(r.sample.length)} dari ${fmt(r.count)} email. Ini baru preview, belum ada yang dibuang.`;
+    }
     $('trashPanel').hidden = r.count === 0;
     showError('trashError', '');
     $('jobBox').hidden = true;
     updateTarget();
   } catch (err) {
+    if (seq !== previewSeq) return;
+    $('previewLoading').hidden = true;
+    $('previewEmpty').hidden = false;
     showError('previewError', err.message);
   } finally {
-    btn.disabled = false; btn.classList.toggle('loading', false); label.textContent = 'Lihat email yang kena';
+    if (seq === previewSeq) {
+      btn.disabled = false; btn.classList.toggle('loading', false); label.textContent = 'Lihat email yang kena';
+    }
   }
-};
+}
+$('filters').onsubmit = (e) => { e.preventDefault(); return runPreview(); };
 
 // Konfirmasi ketik angka
 function target() {
@@ -836,7 +879,7 @@ async function loadLogs() {
   try {
     const { logs } = await api('/api/logs');
     const box = $('logs'); box.replaceChildren();
-    if (!logs.length) { box.innerHTML = '<p class="note" style="margin:0">Belum ada riwayat.</p>'; return; }
+    if (!logs.length) { box.innerHTML = '<p class="note flush">Belum ada riwayat.</p>'; return; }
     const max = Math.max(...logs.map((l) => l.count));
     for (const l of logs) {
       const row = document.createElement('div'); row.className = 'log';
