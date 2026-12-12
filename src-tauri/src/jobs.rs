@@ -67,6 +67,7 @@ pub struct CleanerService {
     progress_sink: ProgressSink,
     login_state: Arc<Mutex<LoginState>>,
     job: Arc<Mutex<Option<JobSnapshot>>>,
+    start_lock: tokio::sync::Mutex<()>,
     next_job_id: AtomicU64,
 }
 
@@ -86,6 +87,7 @@ impl CleanerService {
             progress_sink,
             login_state: Arc::new(Mutex::new(LoginState::default())),
             job: Arc::new(Mutex::new(None)),
+            start_lock: tokio::sync::Mutex::new(()),
             next_job_id: AtomicU64::new(1),
         }
     }
@@ -249,6 +251,9 @@ impl CleanerService {
         limit: Option<usize>,
         confirm: String,
     ) -> Result<JobResponse, AppError> {
+        let _start_guard = self.start_lock.try_lock().map_err(|_| {
+            AppError::conflict("Masih ada proses yang jalan. Tunggu selesai dulu.")
+        })?;
         self.ensure_idle()?;
         let query = build_query(&filters)?;
         let gmail = self.gmail_factory.build()?;
@@ -270,14 +275,15 @@ impl CleanerService {
             ));
         }
 
-        // Re-cek idle sebelum menulis log & mulai job.
-        self.ensure_idle()?;
         let log_file = write_trash_log(&self.log_dir, &query, &ids)?;
         let job = self.spawn_job("trash", ids, log_file, gmail)?;
         Ok(JobResponse { job })
     }
 
     pub async fn start_restore(&self, file: String) -> Result<JobResponse, AppError> {
+        let _start_guard = self.start_lock.try_lock().map_err(|_| {
+            AppError::conflict("Masih ada proses yang jalan. Tunggu selesai dulu.")
+        })?;
         self.ensure_idle()?;
         let parsed = read_trash_log(&self.log_dir, &file)?;
         let gmail = self.gmail_factory.build()?;
@@ -292,6 +298,9 @@ impl CleanerService {
     }
 
     pub fn clear_credentials(&self, include_client: bool) -> Result<(), AppError> {
+        let _start_guard = self.start_lock.try_lock().map_err(|_| {
+            AppError::conflict("Masih ada proses yang jalan. Tunggu selesai dulu.")
+        })?;
         self.ensure_idle()?;
         self.store.delete_token()?;
         if include_client {
@@ -317,6 +326,8 @@ mod tests {
         untrashed: Mutex<Vec<String>>,
         fail_on_trash: Option<String>,
         gate: Option<Arc<Notify>>,
+        list_started: Option<Arc<Notify>>,
+        list_gate: Option<Arc<Notify>>,
     }
 
     impl FakeGmail {
@@ -327,6 +338,8 @@ mod tests {
                 untrashed: Mutex::new(Vec::new()),
                 fail_on_trash: None,
                 gate: None,
+                list_started: None,
+                list_gate: None,
             }
         }
     }
@@ -334,6 +347,12 @@ mod tests {
     #[async_trait]
     impl GmailApi for FakeGmail {
         async fn list_ids(&self, _query: &str) -> Result<Vec<String>, AppError> {
+            if let Some(ref started) = self.list_started {
+                started.notify_one();
+            }
+            if let Some(ref gate) = self.list_gate {
+                gate.notified().await;
+            }
             Ok(self.ids.clone())
         }
 
@@ -565,5 +584,54 @@ mod tests {
         assert_eq!(logs.len(), 1);
         assert_eq!(logs[0].file, resp.job.log_file);
         assert_eq!(logs[0].count, 2);
+    }
+
+    #[tokio::test]
+    async fn concurrent_start_trash_during_list_ids_is_rejected_without_orphan_log() {
+        let list_started = Arc::new(Notify::new());
+        let list_gate = Arc::new(Notify::new());
+        let mut fg = FakeGmail::new(vec!["a"]);
+        fg.list_started = Some(list_started.clone());
+        fg.list_gate = Some(list_gate.clone());
+        let gmail = Arc::new(fg);
+        let (svc, _dir, _) = setup(gmail);
+        let svc = Arc::new(svc);
+
+        let svc1 = svc.clone();
+        let first = tokio::spawn(async move {
+            svc1.start_trash(
+                Filters {
+                    older_than: Some("5y".into()),
+                    ..Default::default()
+                },
+                None,
+                "1".into(),
+            )
+            .await
+        });
+
+        list_started.notified().await;
+
+        // Second start_trash while first is still awaiting list_ids must fail immediately
+        let second = tokio::time::timeout(
+            std::time::Duration::from_millis(200),
+            svc.start_trash(
+                Filters {
+                    older_than: Some("5y".into()),
+                    ..Default::default()
+                },
+                None,
+                "1".into(),
+            ),
+        )
+        .await
+        .expect("second start_trash should reject immediately instead of blocking on list_ids");
+        assert!(second.is_err());
+
+        list_gate.notify_one();
+        first.await.unwrap().unwrap();
+        let done = wait_job(&svc).await;
+        assert_eq!(done.status, "done");
+        assert_eq!(svc.list_logs().unwrap().logs.len(), 1);
     }
 }

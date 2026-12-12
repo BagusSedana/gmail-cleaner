@@ -4,8 +4,6 @@
   "description": "Minimal capabilities for gmail-cleaner desktop window",
   "windows": ["main"],
   "permissions": [
-    "core:default",
-    "dialog:allow-open",
-    "opener:default"
+    "core:default"
   ]
 }

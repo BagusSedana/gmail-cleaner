@@ -46,7 +46,7 @@ fn is_valid_older_than(v: &str) -> bool {
 }
 
 fn is_valid_before(v: &str) -> bool {
-    let parts: Vec<&str> = v.split(|c| c == '-' || c == '/').collect();
+    let parts: Vec<&str> = v.split(['-', '/']).collect();
     parts.len() == 3
         && parts[0].len() == 4
         && parts[0].bytes().all(|b| b.is_ascii_digit())

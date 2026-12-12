@@ -680,7 +680,7 @@ function renderTyped() {
     s.textContent = ch; s.className = ch === t[i] ? 'ok' : 'bad';
     typed.append(s);
   });
-  const match = v === t;
+  const match = v === t && target() > 0;
   $('lock').classList.toggle('match', match);
   $('trashBtn').disabled = !match;
   $('trashLabel').textContent = `Buang ${fmt(target())} email ke Trash`;
@@ -693,7 +693,7 @@ $('trashBtn').onclick = async () => {
   showError('trashError', '');
   $('trashBtn').disabled = true;
   try {
-    await api('/api/trash', { filters: lastFilters, limit: $('useLimit').checked ? $('limit').value : 0, confirm: $('confirm').value });
+    await api('/api/trash', { filters: lastFilters || {}, limit: $('useLimit').checked ? $('limit').value : 0, confirm: $('confirm').value });
     $('confirm').value = ''; renderTyped();
     watchJob();
   } catch (err) {
@@ -725,8 +725,8 @@ function applyJobUpdate(job) {
       : `${fmt(job.done)} email udah balik dari Trash.`);
     $('jobText').append(msg);
   }
-  if (lastFinishedJobId !== job.id) {
-    lastFinishedJobId = job.id;
+  if (job.id == null || lastFinishedJobId !== job.id) {
+    lastFinishedJobId = job.id ?? null;
     loadLogs();
   }
 }

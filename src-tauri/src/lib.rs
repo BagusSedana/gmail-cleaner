@@ -46,7 +46,11 @@ pub fn run() {
             }
         }))
         .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_opener::init())
+        .plugin(
+            tauri_plugin_opener::Builder::new()
+                .open_js_links_on_click(false)
+                .build(),
+        )
         .setup(|app| {
             let log_dir = app.path().app_data_dir()?.join("logs");
             let http = reqwest::Client::builder()
@@ -92,6 +96,7 @@ pub fn run() {
                             "Proses masih berjalan ({done} dari {total} email). Tetap tutup aplikasi?"
                         ))
                         .title("gmail-cleaner")
+                        .parent(window)
                         .kind(MessageDialogKind::Warning)
                         .buttons(MessageDialogButtons::OkCancelCustom(
                             "Tetap tutup".into(),

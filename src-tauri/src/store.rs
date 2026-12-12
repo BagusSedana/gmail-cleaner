@@ -6,7 +6,7 @@ use std::sync::Mutex;
 pub const SERVICE_NAME: &str = "com.bagussedana.gmail-cleaner";
 const CLIENT_KEY: &str = "oauth_client";
 const TOKEN_KEY: &str = "oauth_token";
-const MAX_CRED_BLOB_BYTES: usize = 2500;
+const MAX_CRED_BLOB_BYTES: usize = 2560;
 
 #[derive(Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct OAuthClient {
@@ -55,6 +55,22 @@ pub trait SecretStore: Send + Sync {
 pub struct KeyringSecretStore;
 
 impl KeyringSecretStore {
+    pub fn encode_secret_blob<T: Serialize>(value: &T) -> Result<Vec<u8>, AppError> {
+        let bytes = serde_json::to_vec(value)
+            .map_err(|_| AppError::internal("Gagal menyiapkan data kredensial."))?;
+        if bytes.len() > MAX_CRED_BLOB_BYTES {
+            return Err(AppError::bad_request(
+                "Data kredensial melebihi batas ukuran Windows Credential Manager (2560 byte).",
+            ));
+        }
+        Ok(bytes)
+    }
+
+    pub fn decode_secret_blob<T: for<'de> Deserialize<'de>>(bytes: &[u8]) -> Result<T, AppError> {
+        serde_json::from_slice(bytes)
+            .map_err(|_| AppError::internal("Data kredensial tersimpan rusak. Coba import ulang."))
+    }
+
     fn entry(key: &str) -> Result<keyring::Entry, AppError> {
         keyring::Entry::new(SERVICE_NAME, key)
             .map_err(|_| AppError::internal("Gagal mengakses Windows Credential Manager."))
@@ -62,32 +78,28 @@ impl KeyringSecretStore {
 
     fn load_json<T: for<'de> Deserialize<'de>>(key: &str) -> Result<Option<T>, AppError> {
         let entry = Self::entry(key)?;
-        match entry.get_password() {
-            Ok(raw) => serde_json::from_str(&raw)
-                .map(Some)
-                .map_err(|_| AppError::internal("Data kredensial tersimpan rusak. Coba import ulang.")),
+        match entry.get_secret() {
+            Ok(bytes) => Self::decode_secret_blob(&bytes).map(Some),
             Err(keyring::Error::NoEntry) => Ok(None),
-            Err(_) => Err(AppError::internal("Gagal membaca kredensial dari Windows Credential Manager.")),
+            Err(_) => Err(AppError::internal(
+                "Gagal membaca kredensial dari Windows Credential Manager.",
+            )),
         }
     }
 
     fn save_json<T: Serialize>(key: &str, value: &T) -> Result<(), AppError> {
-        let raw = serde_json::to_string(value)
-            .map_err(|_| AppError::internal("Gagal menyiapkan data kredensial."))?;
-        if raw.len() > MAX_CRED_BLOB_BYTES {
-            return Err(AppError::bad_request(
-                "Data kredensial melebihi batas ukuran Windows Credential Manager.",
-            ));
-        }
-        Self::entry(key)?
-            .set_password(&raw)
-            .map_err(|_| AppError::internal("Gagal menyimpan kredensial ke Windows Credential Manager."))
+        let bytes = Self::encode_secret_blob(value)?;
+        Self::entry(key)?.set_secret(&bytes).map_err(|_| {
+            AppError::internal("Gagal menyimpan kredensial ke Windows Credential Manager.")
+        })
     }
 
     fn delete_key(key: &str) -> Result<(), AppError> {
         match Self::entry(key)?.delete_credential() {
             Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
-            Err(_) => Err(AppError::internal("Gagal menghapus kredensial dari Windows Credential Manager.")),
+            Err(_) => Err(AppError::internal(
+                "Gagal menghapus kredensial dari Windows Credential Manager.",
+            )),
         }
     }
 }
@@ -215,5 +227,27 @@ mod tests {
         assert!(!c_dbg.contains("super-secret-value"));
         assert!(!t_dbg.contains("super-secret-access"));
         assert!(!t_dbg.contains("super-secret-refresh"));
+    }
+
+    #[test]
+    fn raw_secret_blob_supports_over_1280_ascii_bytes_and_rejects_over_2560_bytes() {
+        // Long Google access tokens (~1800 bytes) must fit when stored as raw UTF-8 bytes
+        // (unlike UTF-16LE set_password which halves Windows' 2560-byte blob limit to 1280 chars).
+        let long_token = StoredToken {
+            access_token: format!("ya29.{}", "x".repeat(1700)),
+            refresh_token: Some(format!("1//{}", "y".repeat(120))),
+            expires_at: 1_900_000_000_000,
+        };
+        let encoded = KeyringSecretStore::encode_secret_blob(&long_token).unwrap();
+        assert!(encoded.len() > 1280 && encoded.len() <= 2560);
+        let decoded: StoredToken = KeyringSecretStore::decode_secret_blob(&encoded).unwrap();
+        assert_eq!(decoded, long_token);
+
+        let too_big = StoredToken {
+            access_token: "z".repeat(2600),
+            refresh_token: None,
+            expires_at: 0,
+        };
+        assert!(KeyringSecretStore::encode_secret_blob(&too_big).is_err());
     }
 }
