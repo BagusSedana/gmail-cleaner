@@ -273,4 +273,20 @@ test('Finexy Bento UI switches light/dark theme, renders sender bars, filters pr
   getEl('previewSearch').value = '';
   sandbox.filterPreviewTable();
   assert.equal(getEl('sample').children.length, 3);
+
+  // Mobile theme toggle button flips theme cleanly
+  getEl('mobileThemeBtn').onclick();
+  assert.equal(sandbox.document.documentElement.dataset.theme, 'dark');
+  getEl('mobileThemeBtn').onclick();
+  assert.equal(sandbox.document.documentElement.dataset.theme, 'light');
+});
+
+test('responsive breakpoints cover desktop, tablet, and mobile without fixed 1560px cap or clipping overflow', () => {
+  const html = readFileSync(join(ROOT, 'ui', 'index.html'), 'utf8');
+  assert.equal(html.includes('max-width: 1560px'), false);
+  assert.equal(html.includes('overflow: hidden; }\n    #previewPanel'), false);
+  assert.equal(html.includes('@media (max-width: 1180px)'), true);
+  assert.equal(html.includes('@media (max-width: 820px)'), true);
+  assert.equal(html.includes('@media (max-width: 680px)'), true);
+  assert.equal(html.includes('@media (max-width: 640px)'), true);
 });
