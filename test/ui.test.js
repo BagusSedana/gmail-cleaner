@@ -40,6 +40,7 @@ function loadUiSandbox({ tauri = false } = {}) {
     if (!elements.has(id)) elements.set(id, makeEl(id));
     return elements.get(id);
   };
+  const progressEl = makeEl('progress-bar-container');
 
   let logsFetchCount = 0;
   const sandbox = {
@@ -61,6 +62,7 @@ function loadUiSandbox({ tauri = false } = {}) {
       getElementById: getEl,
       querySelector(sel) {
         if (sel === 'meta[name=token]') return { content: 'tok' };
+        if (sel === '.progress') return progressEl;
         return makeEl(sel);
       },
       querySelectorAll() { return []; },
@@ -82,7 +84,7 @@ function loadUiSandbox({ tauri = false } = {}) {
   };
   sandbox.globalThis = sandbox;
   vm.runInNewContext(script, sandbox);
-  return { sandbox, getEl, getLogsFetchCount: () => logsFetchCount, resetLogsCount: () => { logsFetchCount = 0; } };
+  return { sandbox, getEl, progressEl, getLogsFetchCount: () => logsFetchCount, resetLogsCount: () => { logsFetchCount = 0; } };
 }
 
 test('Node mode refreshes Riwayat logs on every finished job (even without job.id)', async () => {
@@ -122,4 +124,30 @@ test('trash confirmation button stays disabled when target count is 0', async ()
   getEl('confirm').value = '0';
   sandbox.renderTyped();
   assert.equal(getEl('trashBtn').disabled, true);
+});
+
+test('syncPills shows exact cutoff date hint for older-than filter', async () => {
+  const { sandbox, getEl } = loadUiSandbox({ tauri: true });
+  getEl('age').value = '1';
+  getEl('ageUnit').value = 'y';
+  sandbox.syncPills();
+  assert.match(getEl('ageHint').textContent, /^Email sebelum /);
+
+  getEl('age').value = '';
+  sandbox.syncPills();
+  assert.equal(getEl('ageHint').textContent, 'Kosongkan kalau nggak perlu.');
+});
+
+test('running job enables loading animation classes and clears them on completion', async () => {
+  const { sandbox, progressEl } = loadUiSandbox({ tauri: true });
+  sandbox.applyJobUpdate({ id: 1, type: 'trash', total: 1000, done: 0, status: 'running', error: null, logFile: 'trash-1.json' });
+  assert.equal(progressEl.classList.classes.has('indeterminate'), true);
+
+  sandbox.applyJobUpdate({ id: 1, type: 'trash', total: 1000, done: 500, status: 'running', error: null, logFile: 'trash-1.json' });
+  assert.equal(progressEl.classList.classes.has('indeterminate'), false);
+  assert.equal(progressEl.classList.classes.has('running'), true);
+
+  sandbox.applyJobUpdate({ id: 1, type: 'trash', total: 1000, done: 1000, status: 'done', error: null, logFile: 'trash-1.json' });
+  assert.equal(progressEl.classList.classes.has('running'), false);
+  assert.equal(progressEl.classList.classes.has('indeterminate'), false);
 });

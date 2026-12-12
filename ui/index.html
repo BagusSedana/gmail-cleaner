@@ -170,8 +170,24 @@
   .lock input:focus-visible { outline: none; border-color: var(--danger); background: #fff; }
   .lock.match input { border-color: #22c55e; background: #fff; }
   .trash-actions { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 18px; }
-  .progress { height: 10px; border-radius: 999px; background: var(--soft); overflow: hidden; }
-  .progress > div { height: 100%; width: 0; background: var(--orange); border-radius: 999px; transition: width .3s var(--ease); }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes bar-flow { from { background-position: 0 0; } to { background-position: 24px 0; } }
+  @keyframes bar-indeterminate { 0% { transform: translateX(-110%); } 100% { transform: translateX(350%); } }
+  .spinner { display: inline-block; width: 15px; height: 15px; border: 2px solid rgba(249,115,22,.22); border-top-color: var(--orange); border-radius: 50%; animation: spin .75s linear infinite; flex: none; }
+  .running-row { display: inline-flex; align-items: center; gap: 8px; color: var(--fg); font-weight: 500; }
+  .btn.loading:disabled { opacity: .82; cursor: wait; }
+  .btn.loading .icon { display: none; }
+  .btn.loading::before { content: ""; width: 16px; height: 16px; border: 2px solid rgba(255,255,255,.35); border-top-color: currentColor; border-radius: 50%; animation: spin .75s linear infinite; flex: none; }
+  .btn.ghost.loading::before { border-color: rgba(21,23,28,.2); border-top-color: currentColor; }
+  #jobBox { margin-top: 18px; }
+  .progress { position: relative; height: 10px; border-radius: 999px; background: var(--soft); overflow: hidden; }
+  .progress > div { height: 100%; width: 0; background: var(--orange); border-radius: 999px; transition: width .35s var(--ease); }
+  .progress.running > div {
+    background-image: linear-gradient(-45deg, rgba(255,255,255,.28) 25%, transparent 25%, transparent 50%, rgba(255,255,255,.28) 50%, rgba(255,255,255,.28) 75%, transparent 75%, transparent);
+    background-size: 24px 24px;
+    animation: bar-flow .8s linear infinite;
+  }
+  .progress.indeterminate > div { width: 32% !important; transition: none; animation: bar-indeterminate 1.2s var(--ease) infinite; }
   .done { display: inline-flex; align-items: center; gap: 8px; color: var(--ok); font-weight: 600; }
 
   /* Riwayat */
@@ -228,7 +244,11 @@
 
   .error { display: flex; gap: 10px; margin-top: 14px; padding: 12px 14px; border-radius: 14px; background: #fdecec; color: #991b1b; font-size: 14px; }
   [hidden] { display: none !important; }
-  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } .recipe:hover { transform: none; } }
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; animation: none !important; }
+    .recipe:hover { transform: none; }
+    .progress.indeterminate > div { width: 100% !important; transform: none; opacity: .55; }
+  }
 </style>
 </head>
 <body>
@@ -266,11 +286,11 @@
   <div class="content">
     <header class="top">
       <div class="brand"><span class="mark"><svg class="icon"><use href="#i-mail"/></svg></span>gmail-cleaner</div>
-      <div class="seg" role="group" aria-label="Umur email">
-        <button class="pill" type="button" data-age="1y" aria-pressed="false">1 tahun</button>
-        <button class="pill" type="button" data-age="3y" aria-pressed="false">3 tahun</button>
-        <button class="pill" type="button" data-age="5y" aria-pressed="true">5 tahun</button>
-        <button class="pill" type="button" data-age="10y" aria-pressed="false">10 tahun</button>
+      <div class="seg" role="group" aria-label="Lebih lama dari">
+        <button class="pill" type="button" data-age="1y" aria-pressed="false">&gt; 1 tahun</button>
+        <button class="pill" type="button" data-age="3y" aria-pressed="false">&gt; 3 tahun</button>
+        <button class="pill" type="button" data-age="5y" aria-pressed="true">&gt; 5 tahun</button>
+        <button class="pill" type="button" data-age="10y" aria-pressed="false">&gt; 10 tahun</button>
       </div>
       <div class="account">
         <span id="status" class="status">Mengecek…</span>
@@ -412,7 +432,7 @@
             <button class="btn danger" id="trashBtn" disabled><svg class="icon"><use href="#i-trash"/></svg><span id="trashLabel">Buang ke Trash</span></button>
             <span class="hint">Tombol aktif kalau angkanya sama persis.</span>
           </div>
-          <div id="jobBox" hidden style="margin-top:20px">
+          <div id="jobBox" hidden>
             <div class="progress" role="progressbar" aria-label="Progres" aria-valuemin="0" aria-valuemax="100"><div id="bar"></div></div>
             <p class="note num" id="jobText" aria-live="polite"></p>
           </div>
@@ -556,9 +576,24 @@ $('logoutRailBtn').onclick = async () => {
 };
 
 // Filter
+function formatAgeCutoff(age, unit) {
+  const n = parseInt(age, 10);
+  if (!Number.isFinite(n) || n <= 0) return '';
+  const d = new Date();
+  if (unit === 'y') d.setFullYear(d.getFullYear() - n);
+  else if (unit === 'm') d.setMonth(d.getMonth() - n);
+  else if (unit === 'd') d.setDate(d.getDate() - n);
+  else return '';
+  return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+}
 function syncPills() {
-  const v = $('age').value.trim() + $('ageUnit').value;
+  const age = $('age').value.trim(), unit = $('ageUnit').value;
+  const v = age + unit;
   document.querySelectorAll('.pill[data-age]').forEach((p) => p.setAttribute('aria-pressed', String(p.dataset.age === v)));
+  const cutoff = formatAgeCutoff(age, unit);
+  $('ageHint').textContent = cutoff
+    ? `Email sebelum ${cutoff} (kosongkan kalau nggak perlu).`
+    : 'Kosongkan kalau nggak perlu.';
 }
 document.querySelectorAll('.pill[data-age]').forEach((p) => p.onclick = () => {
   $('age').value = parseInt(p.dataset.age, 10); $('ageUnit').value = p.dataset.age.slice(-1); syncPills();
@@ -624,7 +659,7 @@ function renderDonut(sample) {
 $('filters').onsubmit = async (e) => {
   e.preventDefault();
   const btn = $('previewBtn'), label = btn.querySelector('span');
-  btn.disabled = true; label.textContent = 'Menghitung email…';
+  btn.disabled = true; btn.classList.toggle('loading', true); label.textContent = 'Menghitung email…';
   showError('previewError', '');
   try {
     const filters = readFilters();
@@ -654,7 +689,7 @@ $('filters').onsubmit = async (e) => {
   } catch (err) {
     showError('previewError', err.message);
   } finally {
-    btn.disabled = false; label.textContent = 'Lihat email yang kena';
+    btn.disabled = false; btn.classList.toggle('loading', false); label.textContent = 'Lihat email yang kena';
   }
 };
 
@@ -689,16 +724,43 @@ $('confirm').oninput = renderTyped;
 $('useLimit').onchange = updateTarget;
 $('limit').oninput = updateTarget;
 
+function setJobLoading(text) {
+  const box = $('jobText');
+  box.replaceChildren();
+  const row = document.createElement('span');
+  row.className = 'running-row';
+  const spin = document.createElement('span');
+  spin.className = 'spinner';
+  spin.setAttribute('aria-hidden', 'true');
+  const label = document.createElement('span');
+  label.textContent = text;
+  row.append(spin, label);
+  box.append(row);
+}
+
 $('trashBtn').onclick = async () => {
   showError('trashError', '');
-  $('trashBtn').disabled = true;
+  const btn = $('trashBtn'), prog = document.querySelector('.progress');
+  btn.disabled = true;
+  btn.classList.toggle('loading', true);
+  $('trashLabel').textContent = 'Menyiapkan…';
+  $('jobBox').hidden = false;
+  $('bar').style.width = '0%';
+  prog.classList.toggle('indeterminate', true);
+  prog.classList.toggle('running', false);
+  setJobLoading('Menyiapkan penghapusan…');
   try {
     await api('/api/trash', { filters: lastFilters || {}, limit: $('useLimit').checked ? $('limit').value : 0, confirm: $('confirm').value });
     $('confirm').value = ''; renderTyped();
     watchJob();
   } catch (err) {
+    prog.classList.toggle('indeterminate', false);
+    prog.classList.toggle('running', false);
+    $('jobBox').hidden = true;
     showError('trashError', err.message);
     renderTyped();
+  } finally {
+    btn.classList.toggle('loading', false);
   }
 };
 
@@ -707,11 +769,22 @@ function applyJobUpdate(job) {
   if (!job) return;
   $('trashPanel').hidden = false;
   $('jobBox').hidden = false;
+  const prog = document.querySelector('.progress');
   const pct = job.total ? Math.round((job.done / job.total) * 100) : 0;
   $('bar').style.width = pct + '%';
-  document.querySelector('.progress').setAttribute('aria-valuenow', pct);
+  prog.setAttribute('aria-valuenow', pct);
   const verb = job.type === 'trash' ? 'Membuang' : 'Mengembalikan';
-  if (job.status === 'running') { showError('trashError', ''); $('jobText').textContent = `${verb} ${fmt(job.done)} dari ${fmt(job.total)} email…`; return; }
+  if (job.status === 'running') {
+    showError('trashError', '');
+    prog.classList.toggle('indeterminate', job.done === 0);
+    prog.classList.toggle('running', job.done > 0);
+    setJobLoading(job.done > 0
+      ? `${verb} ${fmt(job.done)} dari ${fmt(job.total)} email… (${pct}%)`
+      : `${verb} ${fmt(job.total)} email…`);
+    return;
+  }
+  prog.classList.toggle('indeterminate', false);
+  prog.classList.toggle('running', false);
   if (polling) { clearInterval(polling); polling = null; }
   if (job.status === 'error') {
     $('jobText').textContent = `Berhenti di ${fmt(job.done)} dari ${fmt(job.total)} email.`;
@@ -742,6 +815,9 @@ function watchJob() {
       ({ job } = await api('/api/status'));
     } catch {
       clearInterval(polling); polling = null;
+      const prog = document.querySelector('.progress');
+      prog.classList.toggle('indeterminate', false);
+      prog.classList.toggle('running', false);
       showError('trashError', IS_TAURI
         ? 'Koneksi ke proses gmail-cleaner terganggu. Coba cek Riwayat.'
         : 'Koneksi ke gmail-cleaner putus. Jalankan lagi "node cli.js ui", lalu cek Riwayat.');
@@ -777,8 +853,25 @@ async function loadLogs() {
       btn.onclick = async () => {
         if (!confirm(`Balikin ${fmt(l.count)} email ini dari Trash?`)) return;
         showError('logError', '');
+        const prog = document.querySelector('.progress');
+        btn.disabled = true;
+        btn.classList.toggle('loading', true);
+        $('trashPanel').hidden = false;
+        $('jobBox').hidden = false;
+        $('bar').style.width = '0%';
+        prog.classList.toggle('indeterminate', true);
+        prog.classList.toggle('running', false);
+        setJobLoading(`Menyiapkan pengembalian ${fmt(l.count)} email…`);
         try { await api('/api/restore', { file: l.file }); watchJob(); }
-        catch (err) { showError('logError', err.message); }
+        catch (err) {
+          prog.classList.toggle('indeterminate', false);
+          prog.classList.toggle('running', false);
+          $('jobBox').hidden = true;
+          showError('logError', err.message);
+        } finally {
+          btn.disabled = false;
+          btn.classList.toggle('loading', false);
+        }
       };
       row.append(top, btn, bar);
       box.append(row);
@@ -807,6 +900,7 @@ if (IS_TAURI) {
   TAURI.event?.listen?.('job-progress', ({ payload }) => applyJobUpdate(payload)).catch(() => {});
 }
 
+syncPills();
 refreshStatus().catch((err) => { $('status').textContent = err.message; });
 loadLogs();
 </script>
